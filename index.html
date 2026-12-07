@@ -1,0 +1,1313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OwO RPG & Zoo — Online Multiplayer</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; user-select: none; }
+    body { background: #141518; color: #f2f3f5; min-height: 100vh; display: flex; flex-direction: column; }
+
+    /* LOGIN OVERLAY */
+    #login-screen {
+      position: fixed; inset: 0; z-index: 9999;
+      background: radial-gradient(circle at top, #23273a 0%, #111215 100%);
+      display: flex; align-items: center; justify-content: center; padding: 16px;
+    }
+    .login-box {
+      background: #232428; border: 2px solid #5865f2; border-radius: 20px;
+      width: 100%; max-width: 440px; padding: 28px; text-align: center;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.7);
+    }
+    .login-logo { font-size: 48px; margin-bottom: 8px; }
+    .login-title { font-size: 24px; font-weight: 800; color: #fff; margin-bottom: 6px; }
+    .login-sub { font-size: 13px; color: #b5bac1; margin-bottom: 14px; }
+    .conn-pill {
+      display: inline-block; font-size: 11px; font-weight: 700; padding: 4px 10px;
+      border-radius: 999px; margin-bottom: 16px; background: #2b2d31; color: #fbbf24;
+    }
+    .conn-pill.live { background: #23a55a26; color: #4ade80; border: 1px solid #23a55a66; }
+    .login-input {
+      width: 100%; padding: 13px 16px; border-radius: 12px;
+      border: 2px solid #3f4147; background: #18191c; color: #fff;
+      font-size: 15px; font-weight: 600; outline: none; margin-bottom: 12px;
+    }
+    .login-input:focus { border-color: #5865f2; }
+    .btn {
+      cursor: pointer; border: none; border-radius: 12px; font-weight: 700;
+      transition: transform 0.1s, opacity 0.15s, background 0.15s;
+    }
+    .btn:active:not(:disabled) { transform: scale(0.97); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary { width: 100%; padding: 13px; background: #5865f2; color: #fff; font-size: 15px; margin-bottom: 10px; }
+    .btn-primary:hover { background: #4752c4; }
+    .btn-guest { width: 100%; padding: 11px; background: #313338; color: #dbdee1; font-size: 13px; border: 1px solid #404249; }
+    .btn-guest:hover { background: #3b3d44; }
+
+    /* HEADER HUD */
+    header {
+      background: #1e1f22; border-bottom: 1px solid #2f3136;
+      padding: 12px 18px; position: sticky; top: 0; z-index: 50;
+    }
+    .hud-top { max-width: 1140px; margin: 0 auto; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+    .brand-area { display: flex; align-items: center; gap: 12px; }
+    .brand-icon { width: 42px; height: 42px; border-radius: 12px; background: linear-gradient(135deg, #5865f2, #a855f7); display: flex; align-items: center; justify-content: center; font-size: 22px; }
+    .player-tag { font-size: 12px; font-weight: 700; color: #949ba4; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .vip-badge { background: linear-gradient(90deg, #f59e0b, #ec4899); color: #fff; padding: 2px 8px; border-radius: 99px; font-size: 10px; font-weight: 800; }
+    .save-pill { background: #23a55a25; color: #23a55a; border: 1px solid #23a55a55; padding: 2px 8px; border-radius: 99px; font-size: 11px; }
+    .xp-row { display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 11px; color: #b5bac1; }
+    .xp-track { width: 110px; height: 7px; background: #111214; border-radius: 99px; overflow: hidden; }
+    .xp-fill { height: 100%; background: #5865f2; width: 0%; transition: width 0.25s; }
+
+    .stats-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .stat-box { background: #2b2d31; border: 1px solid #383a40; border-radius: 10px; padding: 6px 12px; display: flex; align-items: center; gap: 8px; }
+    .stat-label { font-size: 10px; text-transform: uppercase; color: #949ba4; font-weight: 700; }
+    .stat-val { font-size: 14px; font-weight: 800; }
+    .gold { color: #f0b232; }
+    .pink { color: #e879f9; }
+    .green { color: #23a55a; }
+
+    /* NAV TABS */
+    nav { max-width: 1140px; margin: 12px auto 0; display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; }
+    .nav-btn {
+      flex: 1; min-width: 115px; padding: 10px 12px; border-radius: 10px;
+      background: #2b2d31; color: #b5bac1; font-size: 13px; font-weight: 700;
+      border: 1px solid transparent; cursor: pointer; text-align: center;
+    }
+    .nav-btn.active { background: #5865f2; color: #fff; }
+
+    /* MAIN CONTAINER */
+    main { max-width: 1140px; width: 100%; margin: 0 auto; padding: 18px; flex: 1; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    .grid-2 { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; margin-bottom: 18px; }
+    .grid-equal-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    @media (max-width: 800px) { .grid-2, .grid-equal-2 { grid-template-columns: 1fr; } }
+
+    .card { background: #232428; border: 1px solid #313338; border-radius: 16px; padding: 18px; margin-bottom: 16px; }
+    .card-title { font-size: 17px; font-weight: 800; color: #fff; margin-bottom: 4px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+    .card-sub { font-size: 12px; color: #949ba4; margin-bottom: 14px; }
+
+    /* HUNT AREA */
+    .hunt-stage {
+      background: #18191c; border: 1px solid #2f3136; border-radius: 12px;
+      min-height: 125px; padding: 16px; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; text-align: center; margin-bottom: 14px;
+    }
+    .caught-row { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 8px; }
+    .caught-chip {
+      background: #2b2d31; border: 2px solid #5865f2; border-radius: 12px;
+      padding: 8px 14px; display: flex; align-items: center; gap: 10px;
+    }
+    .btn-hunt {
+      width: 100%; padding: 15px; font-size: 16px; font-weight: 800;
+      background: linear-gradient(90deg, #5865f2, #9333ea); color: #fff; border-radius: 12px;
+    }
+    .action-btn {
+      width: 100%; padding: 11px 14px; border-radius: 10px; background: #2b2d31;
+      border: 1px solid #3f4147; color: #f2f3f5; font-size: 13px; font-weight: 700;
+      display: flex; justify-content: space-between; align-items: center; margin-bottom: 9px;
+    }
+    .action-btn:hover { background: #35373c; }
+
+    /* ZOO GRID */
+    .zoo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)); gap: 10px; }
+    .animal-card {
+      background: #1b1c20; border: 2px solid #383a40; border-radius: 12px;
+      padding: 12px; text-align: center; cursor: pointer; transition: transform 0.12s;
+    }
+    .animal-card:hover { transform: translateY(-2px); border-color: #5865f2; }
+    .animal-card.locked { opacity: 0.4; cursor: default; }
+    .r-Common { border-color: #949ba4; }
+    .r-Uncommon { border-color: #23a55a; }
+    .r-Rare { border-color: #3b82f6; }
+    .r-Epic { border-color: #a855f7; }
+    .r-Mythical { border-color: #ec4899; }
+    .r-Legendary { border-color: #f59e0b; }
+    .r-Fabled { border-color: #ef4444; }
+    .r-Hidden { border-color: #06b6d4; box-shadow: 0 0 12px #06b6d444; }
+
+    /* BATTLE & TEAM */
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; }
+    .diff-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .diff-card { background: #2b2d31; border: 2px solid #383a40; border-radius: 12px; padding: 12px; text-align: left; color: #fff; cursor: pointer; }
+    .diff-card.selected { border-color: #23a55a; background: #23a55a18; }
+    .combat-box { background: #141518; border: 1px solid #2f3136; border-radius: 12px; padding: 12px; height: 185px; overflow-y: auto; font-family: monospace; font-size: 12px; margin-top: 14px; }
+    .combat-box div { margin-bottom: 4px; }
+    .hp-bar { width: 100%; height: 8px; background: #111214; border-radius: 99px; overflow: hidden; margin-top: 4px; }
+    .hp-fill { height: 100%; background: #23a55a; transition: width 0.2s; }
+
+    /* MULTIPLAYER / FRIENDS */
+    .player-card {
+      background: #1b1c20; border: 1px solid #35373c; border-radius: 12px;
+      padding: 12px 14px; margin-bottom: 10px;
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
+    }
+    .dot-online { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #23a55a; margin-right: 4px; }
+    .dot-offline { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #6b7280; margin-right: 4px; }
+    .btn-sm { padding: 7px 11px; border-radius: 9px; font-size: 12px; font-weight: 700; cursor: pointer; border: none; }
+    .btn-friend { background: #23a55a; color: #fff; }
+    .btn-unfriend { background: #313338; color: #dbdee1; border: 1px solid #454850; }
+    .btn-fight { background: #e11d48; color: #fff; }
+
+    /* CASINO */
+    .bet-chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+    .chip { padding: 6px 11px; border-radius: 8px; background: #2b2d31; color: #dbdee1; font-size: 12px; font-weight: 700; border: none; cursor: pointer; }
+    .chip.active { background: #5865f2; color: #fff; }
+    .slot-reels { display: flex; justify-content: center; gap: 12px; font-size: 34px; margin: 12px 0; }
+    .reel { background: #141518; border: 1px solid #383a40; border-radius: 10px; padding: 8px 14px; }
+
+    /* TOAST */
+    #toast-box { position: fixed; bottom: 16px; right: 16px; z-index: 9999; display: flex; flex-direction: column; gap: 8px; }
+    .toast { background: #2b2d31; border-left: 4px solid #5865f2; color: #fff; padding: 11px 16px; border-radius: 10px; font-size: 13px; font-weight: 700; box-shadow: 0 8px 24px rgba(0,0,0,0.5); max-width: 340px; }
+  </style>
+</head>
+<body>
+
+  <!-- LOGIN OVERLAY -->
+  <div id="login-screen">
+    <div class="login-box">
+      <div class="login-logo">🐾</div>
+      <div class="login-title">OwO RPG & Zoo Online</div>
+      <div class="login-sub">Connect to the live server to play with real players even when your PC is off.</div>
+      <div id="conn-status" class="conn-pill">Connecting to server...</div>
+
+      <input type="text" id="username-input" class="login-input" placeholder="Enter Player Username..." maxlength="20" onkeydown="if(event.key==='Enter') handleLogin()" />
+      <button type="button" id="btn-join" class="btn btn-primary" onclick="handleLogin()">🎮 Join Online Server</button>
+      <button type="button" class="btn btn-guest" onclick="joinAsGuest()">⚡ Quick Play as Guest</button>
+    </div>
+  </div>
+
+  <!-- TOP HUD -->
+  <header>
+    <div class="hud-top">
+      <div class="brand-area">
+        <div class="brand-icon">🐾</div>
+        <div>
+          <div class="player-tag">
+            <span>👤 <strong id="hud-username" style="color:#fff;">Player</strong></span>
+            <span id="hud-vip-badge" class="vip-badge" style="display:none;">👑 VIP ADMIN</span>
+            <span id="save-status" class="save-pill">Cloud Synced ✓</span>
+          </div>
+          <div class="xp-row">
+            <strong id="hud-lvl" style="color:#a5b4fc;">Lvl 1</strong>
+            <div class="xp-track"><div id="hud-xp-fill" class="xp-fill"></div></div>
+            <span id="hud-xp-txt">0/100 XP</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="stats-row">
+        <div class="stat-box">
+          <span>🪙</span>
+          <div><div class="stat-label">Cowoncy</div><div id="hud-cowoncy" class="stat-val gold">500</div></div>
+        </div>
+        <div class="stat-box">
+          <span>🔮</span>
+          <div><div class="stat-label">Essence</div><div id="hud-essence" class="stat-val pink">10</div></div>
+        </div>
+        <div class="stat-box">
+          <span>🍀</span>
+          <div><div class="stat-label">Luck</div><div id="hud-luck" class="stat-val green">1.00x</div></div>
+        </div>
+        <button type="button" class="btn" onclick="openLoginScreen()" style="background:#2b2d31;color:#fff;padding:9px 13px;border:1px solid #3f4147;font-size:12px;">
+          🚪 Switch User
+        </button>
+      </div>
+    </div>
+
+    <nav>
+      <button type="button" class="nav-btn active" id="nav-hunt" onclick="switchTab('hunt')">🏹 Hunt & Zoo</button>
+      <button type="button" class="nav-btn" id="nav-battle" onclick="switchTab('battle')">⚔️ Battle Arena</button>
+      <button type="button" class="nav-btn" id="nav-multiplayer" onclick="switchTab('multiplayer')">🌐 Real Players & Friends</button>
+      <button type="button" class="nav-btn" id="nav-team" onclick="switchTab('team')">🛡️ Team & Gear</button>
+      <button type="button" class="nav-btn" id="nav-shop" onclick="switchTab('shop')">🎁 Shop & Upgrades</button>
+      <button type="button" class="nav-btn" id="nav-casino" onclick="switchTab('casino')">🎰 Casino & Fun</button>
+    </nav>
+  </header>
+
+  <!-- MAIN GAME AREA -->
+  <main>
+    <!-- TAB 1: HUNT & ZOO -->
+    <section id="tab-hunt" class="tab-panel active">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">
+            <span>🌲 Wild Hunting Grounds</span>
+            <button type="button" id="btn-autohunt" class="btn" onclick="toggleAutoHunt()" style="background:#2b2d31;color:#dbdee1;padding:6px 12px;font-size:12px;border:1px solid #3f4147;">
+              Auto-Hunt: OFF
+            </button>
+          </div>
+          <div class="card-sub">Click Hunt to catch animals! Higher Luck finds Mythical, Legendary & Hidden beasts.</div>
+
+          <div id="hunt-stage" class="hunt-stage">
+            <div style="font-size:32px;margin-bottom:6px;">🌿🐾🌿</div>
+            <div style="font-size:13px;color:#b5bac1;">Tap the button below to start hunting!</div>
+          </div>
+
+          <button type="button" id="btn-hunt" class="btn btn-hunt" onclick="doHunt()">🏹 Hunt Animals</button>
+        </div>
+
+        <div class="card">
+          <div class="card-title">⚡ Quick Actions</div>
+          <div class="card-sub">Manage duplicates & claim rewards.</div>
+
+          <button type="button" class="btn action-btn" onclick="claimDaily()">
+            <span>🎁 Daily Reward</span>
+            <span class="gold">Claim Now!</span>
+          </button>
+          <button type="button" class="btn action-btn" onclick="sellExtras()">
+            <span>💰 Sell Extra Animals</span>
+            <span id="sell-val" class="gold">+0 🪙</span>
+          </button>
+          <button type="button" class="btn action-btn" onclick="sacrificeExtras()">
+            <span>🔥 Sacrifice Extras</span>
+            <span id="sac-val" class="pink">+0 🔮</span>
+          </button>
+
+          <div style="margin-top:12px;padding-top:10px;border-top:1px solid #313338;display:flex;justify-content:space-between;font-size:12px;color:#949ba4;">
+            <span>Zoo: <strong id="zoo-count" style="color:#fff;">0/24</strong></span>
+            <span>Hunts: <strong id="hunt-count" style="color:#fff;">0</strong></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">🦁 Your Zoo Collection</div>
+        <div class="card-sub">Click any unlocked animal to add it directly to your 3-Pet Battle Squad!</div>
+        <div id="zoo-grid" class="zoo-grid"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: BATTLE ARENA -->
+    <section id="tab-battle" class="tab-panel">
+      <div class="card">
+        <div class="card-title">
+          <span>⚔️ OwO Battle Arena</span>
+          <span style="font-size:12px;color:#a5b4fc;">Wins: <strong id="battle-wins">0</strong> | Streak: <strong id="battle-streak">0</strong> 🔥</span>
+        </div>
+        <div class="card-sub">Battle wild tiers or challenge real players (friends & non-friends) from the server lobby!</div>
+
+        <div class="diff-row">
+          <button type="button" class="diff-card selected" id="diff-easy" onclick="setDiff('easy')">
+            <strong class="green">🌱 Wild Beasts (Easy)</strong>
+            <div style="font-size:11px;color:#949ba4;margin-top:4px;">~120 🪙 + 35 Pet XP</div>
+          </button>
+          <button type="button" class="diff-card" id="diff-medium" onclick="setDiff('medium')">
+            <strong style="color:#60a5fa;">🛡️ Rival Tamers (Medium)</strong>
+            <div style="font-size:11px;color:#949ba4;margin-top:4px;">~380 🪙 + 85 Pet XP</div>
+          </button>
+          <button type="button" class="diff-card" id="diff-hard" onclick="setDiff('hard')">
+            <strong style="color:#c084fc;">🔥 Mythic Bosses (Hard)</strong>
+            <div style="font-size:11px;color:#949ba4;margin-top:4px;">~1,100 🪙 + 200 Pet XP</div>
+          </button>
+          <button type="button" class="diff-card" id="diff-nightmare" onclick="setDiff('nightmare')">
+            <strong style="color:#f43f5e;">👑 Celestial Gods (Extreme)</strong>
+            <div style="font-size:11px;color:#949ba4;margin-top:4px;">~3,500 🪙 + 500 Pet XP</div>
+          </button>
+        </div>
+
+        <button type="button" id="btn-battle" class="btn btn-hunt" style="background:linear-gradient(90deg,#e11d48,#ea580c);" onclick="startBattle()">
+          ⚔️ Find Opponent & Battle!
+        </button>
+
+        <div class="grid-2" style="margin-top:16px;margin-bottom:0;">
+          <div style="background:#18191c;padding:12px;border-radius:12px;border:1px solid #313338;">
+            <div id="arena-player-title" style="font-size:12px;font-weight:800;color:#818cf8;margin-bottom:8px;">🔵 YOUR SQUAD</div>
+            <div id="arena-player-list"></div>
+          </div>
+          <div style="background:#18191c;padding:12px;border-radius:12px;border:1px solid #313338;">
+            <div id="arena-enemy-title" style="font-size:12px;font-weight:800;color:#fb7185;margin-bottom:8px;">🔴 ENEMY SQUAD</div>
+            <div id="arena-enemy-list"><div style="font-size:12px;color:#6b7280;">Click Battle or challenge a real player in Real Players & Friends...</div></div>
+          </div>
+        </div>
+
+        <div id="combat-log" class="combat-box">
+          <div style="color:#6b7280;">Battle log will appear here...</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: REAL PLAYERS & FRIENDS -->
+    <section id="tab-multiplayer" class="tab-panel">
+      <div class="card">
+        <div class="card-title">
+          <span>🌐 Live Server Players & Friends</span>
+          <span style="font-size:12px;color:#4ade80;">Friends: <strong id="mp-friend-count">0</strong> | Registered Players: <strong id="mp-total-count">0</strong></span>
+        </div>
+        <div class="card-sub">Every real player who joins this server appears here automatically. Add friends or fight any player (friend or non-friend) using their live saved team!</div>
+
+        <div class="grid-equal-2">
+          <div>
+            <h3 style="font-size:14px;font-weight:800;color:#4ade80;margin-bottom:10px;">💚 Your Friends</h3>
+            <div id="friends-list-box"></div>
+          </div>
+          <div>
+            <h3 style="font-size:14px;font-weight:800;color:#f43f5e;margin-bottom:10px;">⚔️ Other Server Players (Non-Friends & Lobby)</h3>
+            <div id="non-friends-list-box"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: TEAM & GEAR -->
+    <section id="tab-team" class="tab-panel">
+      <div class="card">
+        <div class="card-title">
+          <span>🛡️ Active 3-Pet Battle Team</span>
+          <button type="button" class="btn" onclick="autoBestTeam()" style="background:#5865f2;color:#fff;padding:7px 12px;font-size:12px;">✨ Auto-Best Team</button>
+        </div>
+        <div class="card-sub">Train your pets to increase their HP, STR, and MAG!</div>
+        <div id="team-slots" class="grid-3"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">🗡️ Weapon Armory</div>
+        <div class="card-sub">Equip weapons to Slot 1, 2, or 3 for bonus stats & passives.</div>
+        <div id="weapons-grid" class="grid-3"></div>
+      </div>
+    </section>
+
+    <!-- TAB 5: SHOP & UPGRADES -->
+    <section id="tab-shop" class="tab-panel">
+      <div class="card">
+        <div class="card-title">🎁 Lootboxes & Crates</div>
+        <div class="card-sub">Open crates for rare animals and weapons!</div>
+        <div class="grid-3">
+          <div style="background:#1b1c20;border:1px solid #3b82f6;border-radius:14px;padding:16px;">
+            <div style="font-size:32px;">📦</div>
+            <h3 style="margin:6px 0;font-size:15px;">Hunter's Lootbox</h3>
+            <p style="font-size:12px;color:#949ba4;margin-bottom:12px;">Guaranteed Rare+ Animal & +15 Essence.</p>
+            <button type="button" class="btn btn-primary" onclick="buyCrate('common', 250)">Open — 250 🪙</button>
+          </div>
+          <div style="background:#1b1c20;border:1px solid #a855f7;border-radius:14px;padding:16px;">
+            <div style="font-size:32px;">🧰</div>
+            <h3 style="margin:6px 0;font-size:15px;">Artisan Weapon Crate</h3>
+            <p style="font-size:12px;color:#949ba4;margin-bottom:12px;">Unlocks a new RPG Weapon for your pets!</p>
+            <button type="button" class="btn btn-primary" style="background:#9333ea;" onclick="buyCrate('weapon', 600)">Open — 600 🪙</button>
+          </div>
+          <div style="background:#1b1c20;border:1px solid #f59e0b;border-radius:14px;padding:16px;">
+            <div style="font-size:32px;">👑</div>
+            <h3 style="margin:6px 0;font-size:15px;">Mythic Royal Chest</h3>
+            <p style="font-size:12px;color:#949ba4;margin-bottom:12px;">Guaranteed Mythical, Legendary, Fabled or Hidden pet!</p>
+            <button type="button" class="btn btn-primary" style="background:#d97706;" onclick="buyCrate('mythic', 1500)">Open — 1,500 🪙</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">🍀 Permanent Account Upgrades</div>
+        <div class="card-sub">Upgrade your permanent Luck, Traps, and Pet Stats.</div>
+        <div id="upgrades-grid" class="grid-3"></div>
+      </div>
+    </section>
+
+    <!-- TAB 6: CASINO & FUN -->
+    <section id="tab-casino" class="tab-panel">
+      <div class="card">
+        <div class="card-title">✨ OwO Blessings & Quests</div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
+          <button type="button" class="btn" onclick="doPray()" style="background:#23a55a25;border:1px solid #23a55a;color:#4ade80;padding:10px 16px;font-size:13px;">
+            🙏 OwO Pray (+0.50x Luck for 10 Hunts)
+          </button>
+          <button type="button" class="btn" onclick="doCookie()" style="background:#f59e0b25;border:1px solid #f59e0b;color:#fbbf24;padding:10px 16px;font-size:13px;">
+            🍪 Eat Magic Cookie (+Instant XP)
+          </button>
+        </div>
+        <div id="quests-list"></div>
+      </div>
+
+      <div class="grid-3">
+        <div class="card">
+          <div class="card-title">🪙 Coinflip</div>
+          <div class="bet-chips">
+            <button type="button" class="chip active" onclick="setBet('cf', 50, this)">50</button>
+            <button type="button" class="chip" onclick="setBet('cf', 250, this)">250</button>
+            <button type="button" class="chip" onclick="setBet('cf', 1000, this)">1K</button>
+            <button type="button" class="chip" onclick="setBet('cf', 5000, this)">5K</button>
+            <button type="button" class="chip" onclick="setBet('cf', 'all', this)">ALL-IN</button>
+          </div>
+          <div id="cf-result" style="background:#141518;padding:16px;border-radius:10px;text-align:center;margin-bottom:12px;font-size:13px;">
+            Bet: <strong class="gold">50 🪙</strong>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <button type="button" class="btn btn-primary" onclick="playCoinflip('Heads')">👑 Heads</button>
+            <button type="button" class="btn btn-primary" style="background:#9333ea;" onclick="playCoinflip('Tails')">🐾 Tails</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">🎰 OwO Slots</div>
+          <div class="bet-chips">
+            <button type="button" class="chip active" onclick="setBet('slot', 50, this)">50</button>
+            <button type="button" class="chip" onclick="setBet('slot', 250, this)">250</button>
+            <button type="button" class="chip" onclick="setBet('slot', 1000, this)">1K</button>
+            <button type="button" class="chip" onclick="setBet('slot', 5000, this)">5K</button>
+          </div>
+          <div class="slot-reels">
+            <div class="reel" id="r1">🍒</div>
+            <div class="reel" id="r2">💎</div>
+            <div class="reel" id="r3">🍒</div>
+          </div>
+          <div id="slot-msg" style="text-align:center;font-size:12px;color:#b5bac1;margin-bottom:10px;">Bet: 50 🪙</div>
+          <button type="button" class="btn btn-primary" style="background:#e11d48;" onclick="playSlots()">🎰 Spin Slots</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast-box"></div>
+
+  <script>
+    const RARITIES = {
+      Common:    { w: 52, sell: 15,   ess: 1 },
+      Uncommon:  { w: 25, sell: 40,   ess: 3 },
+      Rare:      { w: 12, sell: 110,  ess: 8 },
+      Epic:      { w: 6,  sell: 280,  ess: 20 },
+      Mythical:  { w: 3,  sell: 750,  ess: 55 },
+      Legendary: { w: 1.3,sell: 2000, ess: 150 },
+      Fabled:    { w: 0.5,sell: 5500, ess: 400 },
+      Hidden:    { w: 0.2,sell: 12000,ess: 900 }
+    };
+
+    const ANIMALS = [
+      { id: 'mouse',    name: 'Field Mouse',    emoji: '🐭', rarity: 'Common',    hp: 65,  str: 14, mag: 8 },
+      { id: 'chick',    name: 'Tiny Chick',     emoji: '🐥', rarity: 'Common',    hp: 60,  str: 12, mag: 12 },
+      { id: 'frog',     name: 'Pond Frog',      emoji: '🐸', rarity: 'Common',    hp: 72,  str: 13, mag: 11 },
+      { id: 'bunny',    name: 'Meadow Bunny',   emoji: '🐰', rarity: 'Common',    hp: 68,  str: 15, mag: 10 },
+      { id: 'fox',      name: 'Red Fox',        emoji: '🦊', rarity: 'Uncommon',  hp: 85,  str: 20, mag: 15 },
+      { id: 'boar',     name: 'Wild Boar',      emoji: '🐗', rarity: 'Uncommon',  hp: 105, str: 23, mag: 8 },
+      { id: 'owl',      name: 'Night Owl',      emoji: '🦉', rarity: 'Uncommon',  hp: 80,  str: 12, mag: 25 },
+      { id: 'penguin',  name: 'Frost Penguin',  emoji: '🐧', rarity: 'Uncommon',  hp: 92,  str: 17, mag: 19 },
+      { id: 'wolf',     name: 'Timber Wolf',    emoji: '🐺', rarity: 'Rare',      hp: 120, str: 30, mag: 16 },
+      { id: 'eagle',    name: 'Storm Eagle',    emoji: '🦅', rarity: 'Rare',      hp: 110, str: 26, mag: 26 },
+      { id: 'octopus',  name: 'Ink Kraken',     emoji: '🐙', rarity: 'Rare',      hp: 130, str: 18, mag: 32 },
+      { id: 'tiger',    name: 'Shadow Tiger',   emoji: '🐅', rarity: 'Epic',      hp: 165, str: 44, mag: 22 },
+      { id: 'gorilla',  name: 'Titan Gorilla',  emoji: '🦍', rarity: 'Epic',      hp: 200, str: 46, mag: 14 },
+      { id: 'scorpion', name: 'Venom Scorpion', emoji: '🦂', rarity: 'Epic',      hp: 150, str: 35, mag: 38 },
+      { id: 'unicorn',  name: 'Star Unicorn',   emoji: '🦄', rarity: 'Mythical',  hp: 230, str: 32, mag: 62 },
+      { id: 'trex',     name: 'Apex T-Rex',     emoji: '🦖', rarity: 'Mythical',  hp: 280, str: 68, mag: 20 },
+      { id: 'shark',    name: 'Abyssal Shark',  emoji: '🦈', rarity: 'Mythical',  hp: 250, str: 60, mag: 34 },
+      { id: 'dragon',   name: 'Inferno Dragon', emoji: '🐉', rarity: 'Legendary', hp: 360, str: 82, mag: 78 },
+      { id: 'phoenix',  name: 'Solar Phoenix',  emoji: '🔥', rarity: 'Legendary', hp: 320, str: 55, mag: 98 },
+      { id: 'mammoth',  name: 'Glacier Mammoth',emoji: '🦣', rarity: 'Legendary', hp: 430, str: 88, mag: 40 },
+      { id: 'kitsune',  name: 'Nine-Tail Fox',  emoji: '🦊✨',rarity: 'Fabled',    hp: 480, str: 95, mag: 135 },
+      { id: 'leviathan',name: 'Sea Leviathan',  emoji: '🐋', rarity: 'Fabled',    hp: 560, str: 120,mag: 105 },
+      { id: 'celestial',name: 'OwO Cosmic Bot', emoji: '🤖', rarity: 'Hidden',    hp: 720, str: 165,mag: 165 },
+      { id: 'voidcat',  name: 'Nebula Neko',    emoji: '🐈‍⬛',rarity: 'Hidden',    hp: 650, str: 145,mag: 185 }
+    ];
+
+    const WEAPONS = [
+      { id: 'stick',     name: 'Wooden Stick',     emoji: '🪵', hp: 15,  str: 8,  mag: 4,  desc: '+10% Crit Chance' },
+      { id: 'sword',     name: 'Iron Broadsword',  emoji: '🗡️', hp: 30,  str: 20, mag: 5,  desc: '+15% Damage' },
+      { id: 'wand',      name: 'Arcane Star Wand', emoji: '🪄', hp: 25,  str: 8,  mag: 32, desc: '+20% Magic DMG' },
+      { id: 'vampfang',  name: 'Vampire Fang',     emoji: '🧛', hp: 55,  str: 36, mag: 22, desc: '20% Lifesteal' },
+      { id: 'dragonbow', name: 'Dragonfire Bow',   emoji: '🏹', hp: 95,  str: 65, mag: 55, desc: 'Heavy Precision' },
+      { id: 'celestorb', name: 'Celestial Orb',    emoji: '🔮', hp: 160, str: 85, mag: 110,desc: 'Team Heal each turn' }
+    ];
+
+    const UPGRADES = [
+      { id: 'luck',  name: 'Four-Leaf Clover', emoji: '🍀', desc: '+0.25x permanent Luck per level', cost: 300, mult: 1.7, max: 20, curr: 'cowoncy' },
+      { id: 'trap',  name: 'Twin Hunter Traps',emoji: '🪤', desc: '+15% chance for extra catch',    cost: 450, mult: 1.8, max: 6,  curr: 'cowoncy' },
+      { id: 'greed', name: 'Golden Trophy',    emoji: '🏆', desc: '+20% Battle Cowoncy & XP',       cost: 500, mult: 1.8, max: 15, curr: 'cowoncy' },
+      { id: 'core',  name: 'Essence Reactor',  emoji: '⚛️', desc: '+15% global Pet HP & Attack',    cost: 40,  mult: 1.6, max: 15, curr: 'essence' }
+    ];
+
+    const QUESTS = [
+      { id: 'q1', title: 'Wilderness Explorer', desc: 'Hunt 15 times',      target: 15, key: 'hunts', cow: 350,  ess: 15 },
+      { id: 'q2', title: 'Arena Challenger',    desc: 'Win 3 Battles',      target: 3,  key: 'wins',  cow: 500,  ess: 25 },
+      { id: 'q3', title: 'Zoo Curator',         desc: 'Unlock 10 species',  target: 10, key: 'zoo',   cow: 900,  ess: 45 },
+      { id: 'q4', title: 'Master Beast Tamer',  desc: 'Hunt 75 times',      target: 75, key: 'hunts', cow: 2500, ess: 100 }
+    ];
+
+    const VIP_USER = 'vanshsaini001';
+    let ws = null;
+    let currentUser = null;
+    let state = null;
+    let lobbyPlayers = [];
+    let activeTab = 'hunt';
+    let autoHuntTimer = null;
+    let selectedDiff = 'easy';
+    let isBattling = false;
+    let bets = { cf: 50, slot: 50 };
+
+    function isVip(name = currentUser) {
+      return typeof name === 'string' && name.trim().toLowerCase() === VIP_USER;
+    }
+
+    function connectSocket() {
+      const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      ws = new WebSocket(proto + '//' + location.host);
+      const pill = document.getElementById('conn-status');
+
+      ws.onopen = () => {
+        pill.textContent = '🟢 Connected to Online Server';
+        pill.className = 'conn-pill live';
+        if (currentUser) {
+          ws.send(JSON.stringify({ type: 'login', data: { username: currentUser } }));
+        }
+      };
+
+      ws.onclose = () => {
+        pill.textContent = '🟡 Reconnecting to server...';
+        pill.className = 'conn-pill';
+        setTimeout(connectSocket, 2000);
+      };
+
+      ws.onmessage = ev => {
+        let msg;
+        try { msg = JSON.parse(ev.data); } catch (e) { return; }
+        const d = msg.data || {};
+
+        if (msg.type === 'login_ok') {
+          currentUser = d.username;
+          state = d.state;
+          lobbyPlayers = d.players || [];
+          document.getElementById('login-screen').style.display = 'none';
+          document.getElementById('hud-username').textContent = currentUser;
+          document.getElementById('hud-vip-badge').style.display = isVip(currentUser) ? 'inline-block' : 'none';
+          renderAll();
+          toast(isVip(currentUser) ? '👑 Welcome VIP vanshsaini001!' : '🌐 Joined server as ' + currentUser + '!');
+        } else if (msg.type === 'lobby_update') {
+          lobbyPlayers = d.players || [];
+          if (state && Array.isArray(d.friends)) state.friends = d.friends;
+          if (activeTab === 'multiplayer') renderMultiplayer();
+        } else if (msg.type === 'friend_updated') {
+          if (state && Array.isArray(d.friends)) state.friends = d.friends;
+          toast(d.isFriend ? '💚 Added ' + d.target + ' as Friend!' : 'Removed ' + d.target + ' from Friends.');
+          renderMultiplayer();
+        } else if (msg.type === 'fight_settled') {
+          if (d.state) state = d.state;
+          renderAll();
+        } else if (msg.type === 'saved_ok') {
+          document.getElementById('save-status').textContent = 'Cloud Synced ✓';
+        } else if (msg.type === 'error') {
+          toast('⚠️ ' + (d.msg || 'Server error'));
+        }
+      };
+    }
+
+    function sendServer(type, data) {
+      if (ws && ws.readyState === 1) {
+        ws.send(JSON.stringify({ type, data: data || {} }));
+      }
+    }
+
+    function handleLogin() {
+      const inp = document.getElementById('username-input');
+      const val = (inp.value || '').trim();
+      if (!val) return toast('Please enter a Player Username!');
+      currentUser = val;
+      sendServer('login', { username: val });
+    }
+
+    function joinAsGuest() {
+      const g = 'Player_' + Math.floor(1000 + Math.random() * 9000);
+      currentUser = g;
+      sendServer('login', { username: g });
+    }
+
+    function openLoginScreen() {
+      if (autoHuntTimer) { clearInterval(autoHuntTimer); autoHuntTimer = null; }
+      document.getElementById('login-screen').style.display = 'flex';
+    }
+
+    function syncToCloud() {
+      if (!currentUser || !state) return;
+      document.getElementById('save-status').textContent = 'Syncing...';
+      sendServer('sync_state', { username: currentUser, state });
+    }
+
+    function getLuck() {
+      if (isVip()) return 999.99;
+      return +(1 + (state.upgrades.luck || 0) * 0.25 + (state.prayLeft > 0 ? 0.5 : 0)).toFixed(2);
+    }
+
+    function getPetStats(id, slotIdx = -1, overrideLvl = null) {
+      const base = ANIMALS.find(a => a.id === id) || ANIMALS[0];
+      const owned = state && state.zoo ? state.zoo[id] : null;
+      const lvl = overrideLvl || (owned ? owned.lvl : 1) || 1;
+      const coreBonus = state && state.upgrades ? (state.upgrades.core || 0) * 0.15 : 0;
+      const mult = (1 + (lvl - 1) * 0.18) * (1 + coreBonus);
+      let hp = Math.round(base.hp * mult);
+      let str = Math.round(base.str * mult);
+      let mag = Math.round(base.mag * mult);
+      let weapon = null;
+      if (!overrideLvl && slotIdx >= 0 && state.teamWeapons && state.teamWeapons[slotIdx]) {
+        weapon = WEAPONS.find(w => w.id === state.teamWeapons[slotIdx]);
+        if (weapon) { hp += weapon.hp; str += weapon.str; mag += weapon.mag; }
+      }
+      return { ...base, lvl, xp: owned ? owned.xp : 0, hp, str, mag, weapon };
+    }
+
+    function addXp(amt) {
+      state.xp += amt;
+      let req = Math.floor(100 * Math.pow(1.25, state.lvl - 1));
+      while (state.xp >= req) {
+        state.xp -= req;
+        state.lvl++;
+        if (!isVip()) state.cowoncy += state.lvl * 150;
+        toast('🎉 Level Up! Level ' + state.lvl);
+        req = Math.floor(100 * Math.pow(1.25, state.lvl - 1));
+      }
+    }
+
+    function switchTab(tab) {
+      activeTab = tab;
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById('tab-' + tab).classList.add('active');
+      document.getElementById('nav-' + tab).classList.add('active');
+      if (tab === 'multiplayer') sendServer('get_lobby');
+      renderAll();
+    }
+
+    function renderAll() {
+      if (!state) return;
+      const vip = isVip();
+      document.getElementById('hud-cowoncy').textContent = vip ? '∞ (999M+)' : Math.floor(state.cowoncy).toLocaleString();
+      document.getElementById('hud-essence').textContent = vip ? '∞ (999M+)' : Math.floor(state.essence).toLocaleString();
+      document.getElementById('hud-luck').textContent = vip ? '999.99x ∞' : getLuck().toFixed(2) + 'x';
+
+      const req = Math.floor(100 * Math.pow(1.25, state.lvl - 1));
+      document.getElementById('hud-lvl').textContent = 'Lvl ' + state.lvl;
+      document.getElementById('hud-xp-fill').style.width = Math.min(100, Math.round((state.xp / req) * 100)) + '%';
+      document.getElementById('hud-xp-txt').textContent = state.xp + '/' + req + ' XP';
+
+      if (activeTab === 'hunt') renderHuntZoo();
+      if (activeTab === 'battle') renderBattle();
+      if (activeTab === 'multiplayer') renderMultiplayer();
+      if (activeTab === 'team') renderTeam();
+      if (activeTab === 'shop') renderShop();
+      if (activeTab === 'casino') renderCasino();
+    }
+
+    function rollAnimal() {
+      const luck = getLuck();
+      const pool = ANIMALS.map(a => ({
+        a,
+        w: a.rarity === 'Common' ? RARITIES[a.rarity].w : RARITIES[a.rarity].w * Math.pow(luck, 1.15)
+      }));
+      const total = pool.reduce((s, x) => s + x.w, 0);
+      let r = Math.random() * total;
+      for (const item of pool) {
+        if (r < item.w) return item.a;
+        r -= item.w;
+      }
+      return ANIMALS[0];
+    }
+
+    function doHunt() {
+      let catches = 1;
+      if (Math.random() < (state.upgrades.trap || 0) * 0.15) catches++;
+      if (Math.random() < 0.12 * getLuck()) catches++;
+
+      const found = [];
+      for (let i = 0; i < catches; i++) {
+        const a = rollAnimal();
+        found.push(a);
+        if (!state.zoo[a.id]) state.zoo[a.id] = { count: 1, lvl: 1, xp: 0 };
+        else state.zoo[a.id].count++;
+      }
+      state.hunts++;
+      if (state.prayLeft > 0) state.prayLeft--;
+      addXp(12 + found.length * 5);
+
+      document.getElementById('hunt-stage').innerHTML = `
+        <div style="font-size:12px;color:#a5b4fc;font-weight:700;">🎉 Hunt #${state.hunts} Success!</div>
+        <div class="caught-row">
+          ${found.map(a => `
+            <div class="caught-chip r-${a.rarity}">
+              <span style="font-size:28px;">${a.emoji}</span>
+              <div style="text-align:left;">
+                <div style="font-weight:800;font-size:13px;">${a.name}</div>
+                <div style="font-size:11px;color:#949ba4;">${a.rarity}</div>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+      syncToCloud();
+      renderAll();
+    }
+
+    function toggleAutoHunt() {
+      const btn = document.getElementById('btn-autohunt');
+      if (autoHuntTimer) {
+        clearInterval(autoHuntTimer);
+        autoHuntTimer = null;
+        btn.textContent = 'Auto-Hunt: OFF';
+        btn.style.borderColor = '#3f4147';
+      } else {
+        btn.textContent = 'Auto-Hunt: ON 🟢';
+        btn.style.borderColor = '#23a55a';
+        doHunt();
+        autoHuntTimer = setInterval(doHunt, 1200);
+      }
+    }
+
+    function calcExtras() {
+      let sell = 0, ess = 0, count = 0;
+      for (const [id, d] of Object.entries(state.zoo)) {
+        if (d.count > 1) {
+          const ex = d.count - 1;
+          const a = ANIMALS.find(x => x.id === id);
+          if (a) { sell += ex * RARITIES[a.rarity].sell; ess += ex * RARITIES[a.rarity].ess; count += ex; }
+        }
+      }
+      return { sell, ess, count };
+    }
+
+    function sellExtras() {
+      const { sell, count } = calcExtras();
+      if (count === 0) return toast('No extra duplicate animals to sell!');
+      for (const id of Object.keys(state.zoo)) if (state.zoo[id].count > 1) state.zoo[id].count = 1;
+      state.cowoncy += sell;
+      toast('💰 Sold ' + count + ' extras for +' + sell.toLocaleString() + ' 🪙!');
+      syncToCloud(); renderAll();
+    }
+
+    function sacrificeExtras() {
+      const { ess, count } = calcExtras();
+      if (count === 0) return toast('No extra duplicate animals to sacrifice!');
+      for (const id of Object.keys(state.zoo)) if (state.zoo[id].count > 1) state.zoo[id].count = 1;
+      state.essence += ess;
+      toast('🔮 Sacrificed ' + count + ' extras for +' + ess.toLocaleString() + ' 🔮!');
+      syncToCloud(); renderAll();
+    }
+
+    function claimDaily() {
+      const cd = 3600000;
+      const diff = Date.now() - (state.lastDaily || 0);
+      if (diff < cd) return toast('⏳ Daily reward ready in ' + Math.ceil((cd - diff) / 60000) + ' min!');
+      const rew = 500 + state.lvl * 150;
+      state.cowoncy += rew;
+      state.essence += 20;
+      state.lastDaily = Date.now();
+      toast('🎁 Claimed +' + rew.toLocaleString() + ' 🪙 & +20 🔮!');
+      syncToCloud(); renderAll();
+    }
+
+    function renderHuntZoo() {
+      const { sell, ess } = calcExtras();
+      document.getElementById('sell-val').textContent = '+' + sell.toLocaleString() + ' 🪙';
+      document.getElementById('sac-val').textContent = '+' + ess.toLocaleString() + ' 🔮';
+      const unlocked = Object.keys(state.zoo).filter(id => state.zoo[id].count > 0).length;
+      document.getElementById('zoo-count').textContent = unlocked + '/' + ANIMALS.length;
+      document.getElementById('hunt-count').textContent = state.hunts;
+
+      document.getElementById('zoo-grid').innerHTML = ANIMALS.map(a => {
+        const owned = state.zoo[a.id];
+        if (!owned || owned.count <= 0) {
+          return `<div class="animal-card locked"><div style="font-size:28px;">❓</div><div style="font-size:12px;margin-top:4px;">Locked</div><div style="font-size:10px;color:#6b7280;">${a.rarity}</div></div>`;
+        }
+        const inTeam = state.team.includes(a.id);
+        return `
+          <div class="animal-card r-${a.rarity}" onclick="addToSquad('${a.id}')">
+            <div style="display:flex;justify-content:space-between;font-size:10px;color:#949ba4;">
+              <span>${a.rarity}</span><span>x${owned.count}</span>
+            </div>
+            <div style="font-size:32px;margin:6px 0;">${a.emoji}</div>
+            <div style="font-weight:800;font-size:12px;">${a.name}</div>
+            <div style="font-size:11px;color:#a5b4fc;">Lvl ${owned.lvl}</div>
+            <div style="font-size:10px;margin-top:5px;color:${inTeam ? '#4ade80' : '#949ba4'};font-weight:700;">
+              ${inTeam ? '✓ In Squad' : '+ Tap to Equip'}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function addToSquad(id) {
+      if (state.team.includes(id)) return toast('Already in your Battle Squad!');
+      const empty = state.team.indexOf(null);
+      if (empty !== -1) state.team[empty] = id;
+      else state.team[2] = id;
+      toast('🛡️ Added to Battle Squad!');
+      syncToCloud(); renderAll();
+    }
+
+    function setDiff(d) {
+      selectedDiff = d;
+      document.querySelectorAll('.diff-card').forEach(c => c.classList.remove('selected'));
+      document.getElementById('diff-' + d).classList.add('selected');
+    }
+
+    function renderBattle() {
+      document.getElementById('battle-wins').textContent = state.wins;
+      document.getElementById('battle-streak').textContent = state.streak;
+      document.getElementById('arena-player-title').textContent = '🔵 ' + (currentUser || 'YOUR').toUpperCase() + ' SQUAD';
+      document.getElementById('arena-player-list').innerHTML = [0,1,2].map(i => {
+        const id = state.team[i];
+        if (!id) return `<div style="font-size:12px;color:#6b7280;margin-bottom:8px;">Empty Slot #${i+1}</div>`;
+        const p = getPetStats(id, i);
+        return `
+          <div style="margin-bottom:10px;">
+            <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;">
+              <span>${p.emoji} ${p.name} (Lvl ${p.lvl})</span>
+              <span id="php-txt-${i}" class="green">${p.hp}/${p.hp} HP</span>
+            </div>
+            <div class="hp-bar"><div id="php-bar-${i}" class="hp-fill" style="width:100%;"></div></div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function startBattle(realPlayerOpponent = null) {
+      if (isBattling) return toast('Battle already in progress!');
+      const squad = state.team
+        .map((id, i) => {
+          if (!id) return null;
+          const st = getPetStats(id, i);
+          return { ...st, slot: i, maxHp: Math.max(10, st.hp), curHp: Math.max(10, st.hp) };
+        })
+        .filter(Boolean);
+
+      if (!squad.length) return toast('Add at least 1 pet to your squad first!');
+
+      isBattling = true;
+      const btnBattle = document.getElementById('btn-battle');
+      if (btnBattle) btnBattle.disabled = true;
+
+      let enemies = [];
+      let cfg = null;
+      let enemyLabel = '';
+
+      if (realPlayerOpponent) {
+        enemyLabel = realPlayerOpponent.username;
+        cfg = { cow: Math.max(120, (realPlayerOpponent.lvl || 1) * 95), xp: Math.max(35, (realPlayerOpponent.lvl || 1) * 20) };
+        const rawTeam = Array.isArray(realPlayerOpponent.team) && realPlayerOpponent.team.length
+          ? realPlayerOpponent.team.slice(0, 3)
+          : [{ id: 'fox', lvl: realPlayerOpponent.lvl || 1 }];
+        enemies = rawTeam.map(slot => {
+          const st = getPetStats(slot.id, -1, slot.lvl || 1);
+          const mhp = Math.max(20, st.hp);
+          return { name: st.name, emoji: st.emoji, maxHp: mhp, curHp: mhp, str: Math.max(6, st.str), mag: Math.max(6, st.mag) };
+        });
+      } else {
+        const cfgs = {
+          easy:      { mult: 0.75, pool: ['mouse','chick','frog','fox'], cow: 120, xp: 35, label: 'Wild Beasts (Easy)' },
+          medium:    { mult: 1.45, pool: ['wolf','eagle','boar','tiger'], cow: 380, xp: 85, label: 'Rival Tamers (Medium)' },
+          hard:      { mult: 2.6,  pool: ['unicorn','trex','shark','gorilla'], cow: 1100, xp: 200, label: 'Mythic Bosses (Hard)' },
+          nightmare: { mult: 4.8,  pool: ['dragon','phoenix','kitsune','celestial'], cow: 3500, xp: 500, label: 'Celestial Gods (Extreme)' }
+        };
+        cfg = cfgs[selectedDiff] || cfgs.easy;
+        enemyLabel = cfg.label;
+        enemies = [0,1,2].map(() => {
+          const pickId = cfg.pool[Math.floor(Math.random() * cfg.pool.length)];
+          const base = ANIMALS.find(a => a.id === pickId) || ANIMALS[0];
+          const mhp = Math.max(20, Math.round(base.hp * cfg.mult));
+          return { name: base.name, emoji: base.emoji, maxHp: mhp, curHp: mhp, str: Math.max(5, Math.round(base.str * cfg.mult)), mag: Math.max(5, Math.round(base.mag * cfg.mult)) };
+        });
+      }
+
+      document.getElementById('arena-enemy-title').textContent = '🔴 ' + enemyLabel.toUpperCase();
+      document.getElementById('arena-enemy-list').innerHTML = enemies.map((e, i) => `
+        <div style="margin-bottom:10px;">
+          <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;">
+            <span>${e.emoji} ${e.name}</span>
+            <span id="ehp-txt-${i}" style="color:#fb7185;">${e.curHp}/${e.maxHp} HP</span>
+          </div>
+          <div class="hp-bar"><div id="ehp-bar-${i}" class="hp-fill" style="width:100%;background:#f43f5e;"></div></div>
+        </div>
+      `).join('');
+
+      const log = document.getElementById('combat-log');
+      log.innerHTML = `<div style="color:#a5b4fc;font-weight:700;">⚔️ Battle started against ${enemyLabel}!</div>`;
+
+      const appendLog = html => {
+        const row = document.createElement('div');
+        row.innerHTML = html;
+        log.appendChild(row);
+        log.scrollTop = log.scrollHeight;
+      };
+
+      const setHpUi = (prefix, idx, cur, max) => {
+        const bar = document.getElementById(prefix + 'bar-' + idx);
+        const txt = document.getElementById(prefix + 'txt-' + idx);
+        if (bar) bar.style.width = Math.max(0, Math.min(100, (cur / max) * 100)) + '%';
+        if (txt) txt.textContent = cur + '/' + max + ' HP';
+      };
+
+      let rounds = 0;
+      const timer = setInterval(() => {
+        rounds++;
+        if (!squad.some(p => p.curHp > 0) || !enemies.some(e => e.curHp > 0) || rounds > 30) {
+          clearInterval(timer);
+          const won = squad.some(p => p.curHp > 0) && (!enemies.some(e => e.curHp > 0) || squad.reduce((s, x) => s + x.curHp, 0) >= enemies.reduce((s, x) => s + x.curHp, 0));
+
+          if (realPlayerOpponent) {
+            sendServer('fight_player', { target: realPlayerOpponent.username, won });
+            if (won) {
+              appendLog(`<div style="color:#4ade80;font-weight:800;">🏆 VICTORY against ${realPlayerOpponent.username}!</div>`);
+              toast('🏆 Won fight vs ' + realPlayerOpponent.username + '!');
+            } else {
+              state.streak = 0;
+              appendLog(`<div style="color:#f43f5e;font-weight:800;">💀 DEFEAT against ${realPlayerOpponent.username}!</div>`);
+              toast('💀 Lost fight vs ' + realPlayerOpponent.username);
+            }
+          } else if (won) {
+            const mult = 1 + (state.upgrades.greed || 0) * 0.2;
+            const wonCow = Math.round(cfg.cow * mult);
+            const pxp = Math.round(cfg.xp * mult);
+            state.cowoncy += wonCow;
+            state.wins++;
+            state.streak++;
+            addXp(Math.round(pxp * 0.5));
+            squad.forEach(p => {
+              const z = state.zoo[p.id];
+              if (z) {
+                z.xp += pxp;
+                while (z.xp >= Math.floor(50 * Math.pow(1.3, z.lvl - 1))) {
+                  z.xp -= Math.floor(50 * Math.pow(1.3, z.lvl - 1));
+                  z.lvl++;
+                }
+              }
+            });
+            appendLog(`<div style="color:#4ade80;font-weight:800;">🏆 VICTORY! +${wonCow.toLocaleString()} 🪙 & +${pxp} Pet XP!</div>`);
+            toast('🏆 Victory! +' + wonCow.toLocaleString() + ' 🪙');
+            syncToCloud();
+          } else {
+            state.streak = 0;
+            appendLog(`<div style="color:#f43f5e;font-weight:800;">💀 DEFEAT! Train your pets in Team & Gear.</div>`);
+            toast('💀 Defeated!');
+            syncToCloud();
+          }
+
+          isBattling = false;
+          if (btnBattle) btnBattle.disabled = false;
+          renderAll();
+          return;
+        }
+
+        for (const p of squad) {
+          if (p.curHp <= 0) continue;
+          const alive = enemies.map((e, i) => ({ e, i })).filter(x => x.e.curHp > 0);
+          if (!alive.length) break;
+          const t = alive[Math.floor(Math.random() * alive.length)];
+          let dmg = Math.max(5, Math.round(Math.max(p.str, p.mag) * (0.9 + Math.random() * 0.3)));
+          if (p.weapon && p.weapon.id === 'sword') dmg = Math.round(dmg * 1.15);
+          if (p.weapon && p.weapon.id === 'wand') dmg = Math.round(dmg * 1.2);
+          t.e.curHp = Math.max(0, t.e.curHp - dmg);
+          if (p.weapon && p.weapon.id === 'vampfang') p.curHp = Math.min(p.maxHp, p.curHp + Math.round(dmg * 0.2));
+          if (p.weapon && p.weapon.id === 'celestorb') squad.forEach(a => { if (a.curHp > 0) a.curHp = Math.min(a.maxHp, a.curHp + 18); });
+          setHpUi('ehp-', t.i, t.e.curHp, t.e.maxHp);
+          appendLog(`<span style="color:#4ade80;">${p.emoji} ${p.name}</span> hit ${t.e.name} for <strong>${dmg}</strong>`);
+        }
+
+        for (const e of enemies) {
+          if (e.curHp <= 0) continue;
+          const alive = squad.filter(p => p.curHp > 0);
+          if (!alive.length) break;
+          const t = alive[Math.floor(Math.random() * alive.length)];
+          const dmg = Math.max(4, Math.round(Math.max(e.str, e.mag) * (0.85 + Math.random() * 0.3)));
+          t.curHp = Math.max(0, t.curHp - dmg);
+          setHpUi('php-', t.slot, t.curHp, t.maxHp);
+          appendLog(`<span style="color:#fb7185;">${e.emoji} ${e.name}</span> hit ${t.name} for <strong>${dmg}</strong>`);
+        }
+      }, 400);
+    }
+
+    function toggleFriend(username) {
+      sendServer('toggle_friend', { target: username });
+    }
+
+    function fightRealPlayer(username) {
+      const opp = lobbyPlayers.find(p => p.username.toLowerCase() === username.toLowerCase());
+      if (!opp) return toast('Player not found.');
+      switchTab('battle');
+      startBattle(opp);
+    }
+
+    function renderMultiplayer() {
+      const friendSet = new Set((state && Array.isArray(state.friends)) ? state.friends : []);
+      const others = lobbyPlayers.filter(p => !p.isSelf);
+      const friends = others.filter(p => friendSet.has(p.username.toLowerCase()));
+      const nonFriends = others.filter(p => !friendSet.has(p.username.toLowerCase()));
+
+      document.getElementById('mp-friend-count').textContent = friends.length;
+      document.getElementById('mp-total-count').textContent = others.length;
+
+      const cardHtml = (p, isFriend) => {
+        const pets = (p.team || []).slice(0, 3).map(s => {
+          const a = ANIMALS.find(x => x.id === s.id) || ANIMALS[0];
+          return `${a.emoji} Lvl ${s.lvl || 1}`;
+        }).join(' • ');
+
+        return `
+          <div class="player-card">
+            <div>
+              <div style="font-weight:800;font-size:14px;color:#fff;">
+                <span class="${p.online ? 'dot-online' : 'dot-offline'}"></span>
+                ${p.username}
+                <span style="font-size:11px;color:#a5b4fc;font-weight:700;">Lvl ${p.lvl || 1}</span>
+              </div>
+              <div style="font-size:11px;color:#b5bac1;margin-top:3px;">Team: ${pets || '🦊 Lvl 1'} • ${p.online ? 'Online' : 'Offline (Saved Team)'}</div>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="btn-sm btn-fight" onclick="fightRealPlayer('${p.username.replace(/'/g, "\\'")}')">⚔️ Fight</button>
+              <button type="button" class="btn-sm ${isFriend ? 'btn-unfriend' : 'btn-friend'}" onclick="toggleFriend('${p.username.replace(/'/g, "\\'")}')">
+                ${isFriend ? 'Remove Friend' : '+ Add Friend'}
+              </button>
+            </div>
+          </div>
+        `;
+      };
+
+      document.getElementById('friends-list-box').innerHTML = friends.length
+        ? friends.map(p => cardHtml(p, true)).join('')
+        : `<div style="font-size:12px;color:#6b7280;padding:12px;background:#18191c;border-radius:10px;">No friends added yet.</div>`;
+
+      document.getElementById('non-friends-list-box').innerHTML = nonFriends.length
+        ? nonFriends.map(p => cardHtml(p, false)).join('')
+        : `<div style="font-size:12px;color:#6b7280;padding:12px;background:#18191c;border-radius:10px;">No other players registered yet. Share your Render link with friends!</div>`;
+    }
+
+    function renderTeam() {
+      document.getElementById('team-slots').innerHTML = [0,1,2].map(i => {
+        const id = state.team[i];
+        if (!id) return `<div style="background:#1b1c20;border:2px dashed #383a40;border-radius:14px;padding:24px;text-align:center;color:#6b7280;">Empty Slot #${i+1}<br><small>Click a pet in Zoo to assign</small></div>`;
+        const p = getPetStats(id, i);
+        const cost = p.lvl * 60;
+        return `
+          <div style="background:#1b1c20;border:2px solid #5865f2;border-radius:14px;padding:16px;">
+            <div style="font-size:11px;color:#949ba4;font-weight:700;">SLOT #${i+1}</div>
+            <div style="display:flex;align-items:center;gap:10px;margin:8px 0;">
+              <span style="font-size:34px;">${p.emoji}</span>
+              <div>
+                <div style="font-weight:800;font-size:15px;">${p.name}</div>
+                <div style="font-size:12px;color:#a5b4fc;">Level ${p.lvl} • ${p.rarity}</div>
+              </div>
+            </div>
+            <div style="font-size:12px;background:#141518;padding:8px;border-radius:8px;margin-bottom:8px;">
+              ❤️ ${p.hp} HP &nbsp;|&nbsp; ⚔️ ${p.str} STR &nbsp;|&nbsp; ✨ ${p.mag} MAG
+            </div>
+            <div style="font-size:11px;color:#4ade80;margin-bottom:10px;">
+              🗡️ Weapon: ${p.weapon ? p.weapon.emoji + ' ' + p.weapon.name : 'None'}
+            </div>
+            <button type="button" class="btn btn-primary" style="padding:9px;font-size:12px;margin:0;" onclick="trainPet('${id}')">
+              ⬆️ Train Level (${cost.toLocaleString()} 🪙)
+            </button>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('weapons-grid').innerHTML = WEAPONS.map(w => {
+        const owned = state.ownedWeapons.includes(w.id);
+        return `
+          <div style="background:#1b1c20;border:1px solid ${owned ? '#5865f2' : '#313338'};border-radius:12px;padding:14px;opacity:${owned ? 1 : 0.5};">
+            <div style="font-size:26px;">${w.emoji} <strong style="font-size:14px;">${w.name}</strong></div>
+            <div style="font-size:11px;color:#949ba4;margin:4px 0;">+${w.hp} HP | +${w.str} STR | +${w.mag} MAG</div>
+            <div style="font-size:11px;color:#a5b4fc;margin-bottom:10px;">✨ ${w.desc}</div>
+            ${owned ? `
+              <div style="display:flex;gap:6px;">
+                ${[0,1,2].map(s => `<button type="button" class="chip ${state.teamWeapons[s]===w.id ? 'active' : ''}" onclick="equipWep('${w.id}', ${s})">Slot ${s+1}</button>`).join('')}
+              </div>
+            ` : `<div style="font-size:11px;color:#6b7280;">🔒 Open Weapon Crates in Shop</div>`}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function trainPet(id) {
+      const z = state.zoo[id];
+      const cost = z.lvl * 60;
+      if (state.cowoncy < cost) return toast('Need ' + cost.toLocaleString() + ' 🪙!');
+      state.cowoncy -= cost;
+      z.lvl++;
+      toast('⬆️ Leveled up to Lvl ' + z.lvl + '!');
+      syncToCloud(); renderAll();
+    }
+
+    function equipWep(wId, slot) {
+      if (!state.team[slot]) return toast('Assign a pet to Slot #' + (slot + 1) + ' first!');
+      state.teamWeapons = state.teamWeapons.map(x => x === wId ? null : x);
+      state.teamWeapons[slot] = wId;
+      syncToCloud(); renderAll();
+    }
+
+    function autoBestTeam() {
+      const ids = Object.keys(state.zoo).filter(id => state.zoo[id].count > 0);
+      ids.sort((a, b) => {
+        const sa = getPetStats(a), sb = getPetStats(b);
+        return (sb.hp + sb.str * 2 + sb.mag * 2) - (sa.hp + sa.str * 2 + sa.mag * 2);
+      });
+      state.team = [ids[0] || null, ids[1] || null, ids[2] || null];
+      toast('✨ Strongest pets equipped!');
+      syncToCloud(); renderAll();
+    }
+
+    function buyCrate(type, cost) {
+      if (state.cowoncy < cost) return toast('Not enough Cowoncy!');
+      state.cowoncy -= cost;
+      if (type === 'common') {
+        const pool = ANIMALS.filter(a => ['Rare','Epic','Mythical'].includes(a.rarity));
+        const p = pool[Math.floor(Math.random() * pool.length)];
+        state.zoo[p.id] = state.zoo[p.id] ? { ...state.zoo[p.id], count: state.zoo[p.id].count + 1 } : { count: 1, lvl: 1, xp: 0 };
+        state.essence += 15;
+        toast('📦 Found ' + p.emoji + ' ' + p.name + ' (' + p.rarity + ') + 15 🔮!');
+      } else if (type === 'weapon') {
+        const unowned = WEAPONS.filter(w => !state.ownedWeapons.includes(w.id));
+        const pool = unowned.length ? unowned : WEAPONS;
+        const w = pool[Math.floor(Math.random() * pool.length)];
+        if (!state.ownedWeapons.includes(w.id)) {
+          state.ownedWeapons.push(w.id);
+          toast('🧰 Unlocked Weapon: ' + w.emoji + ' ' + w.name + '!');
+        } else {
+          state.essence += 50;
+          toast('🧰 Duplicate weapon converted to +50 🔮!');
+        }
+      } else {
+        const pool = ANIMALS.filter(a => ['Mythical','Legendary','Fabled','Hidden'].includes(a.rarity));
+        const p = pool[Math.floor(Math.random() * pool.length)];
+        state.zoo[p.id] = state.zoo[p.id] ? { ...state.zoo[p.id], count: state.zoo[p.id].count + 1 } : { count: 1, lvl: 1, xp: 0 };
+        state.essence += 60;
+        toast('👑 Royal Chest: ' + p.emoji + ' ' + p.name + ' (' + p.rarity + ')!');
+      }
+      syncToCloud(); renderAll();
+    }
+
+    function renderShop() {
+      document.getElementById('upgrades-grid').innerHTML = UPGRADES.map(u => {
+        const lvl = state.upgrades[u.id] || 0;
+        const max = lvl >= u.max;
+        const cost = Math.round(u.cost * Math.pow(u.mult, lvl));
+        const icon = u.curr === 'cowoncy' ? '🪙' : '🔮';
+        return `
+          <div style="background:#1b1c20;border:1px solid #383a40;border-radius:12px;padding:14px;">
+            <div style="display:flex;justify-content:space-between;font-weight:800;font-size:14px;">
+              <span>${u.emoji} ${u.name}</span>
+              <span style="color:#a5b4fc;">Lvl ${lvl}/${u.max}</span>
+            </div>
+            <p style="font-size:12px;color:#949ba4;margin:6px 0 12px;">${u.desc}</p>
+            <button type="button" ${max ? 'disabled' : ''} class="btn btn-primary" style="padding:9px;font-size:12px;margin:0;" onclick="buyUpgrade('${u.id}')">
+              ${max ? '✓ MAXED' : 'Upgrade — ' + cost.toLocaleString() + ' ' + icon}
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function buyUpgrade(id) {
+      const u = UPGRADES.find(x => x.id === id);
+      const lvl = state.upgrades[id] || 0;
+      if (lvl >= u.max) return;
+      const cost = Math.round(u.cost * Math.pow(u.mult, lvl));
+      if (u.curr === 'cowoncy') {
+        if (state.cowoncy < cost) return toast('Need ' + cost.toLocaleString() + ' 🪙!');
+        state.cowoncy -= cost;
+      } else {
+        if (state.essence < cost) return toast('Need ' + cost.toLocaleString() + ' 🔮!');
+        state.essence -= cost;
+      }
+      state.upgrades[id] = lvl + 1;
+      toast('⬆️ Upgraded ' + u.name + '!');
+      syncToCloud(); renderAll();
+    }
+
+    function doPray() {
+      state.prayLeft = 10;
+      toast('🙏 +0.50x Luck active for next 10 hunts!');
+      syncToCloud(); renderAll();
+    }
+
+    function doCookie() {
+      const xp = 25 + state.lvl * 5;
+      addXp(xp);
+      toast('🍪 Ate Magic Cookie! +' + xp + ' XP');
+      syncToCloud(); renderAll();
+    }
+
+    function renderCasino() {
+      const unlocked = Object.keys(state.zoo).filter(id => state.zoo[id].count > 0).length;
+      document.getElementById('quests-list').innerHTML = QUESTS.map(q => {
+        const done = state.claimedQuests.includes(q.id);
+        const cur = q.key === 'hunts' ? state.hunts : q.key === 'wins' ? state.wins : unlocked;
+        const ready = cur >= q.target && !done;
+        return `
+          <div style="background:#1b1c20;border:1px solid #313338;border-radius:10px;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <div>
+              <strong style="font-size:13px;">${q.title}</strong> <span style="font-size:11px;color:#949ba4;">(${Math.min(cur, q.target)}/${q.target})</span>
+              <div style="font-size:11px;color:#949ba4;">${q.desc}</div>
+            </div>
+            ${done ? `<span class="green" style="font-size:12px;font-weight:700;">Claimed ✓</span>` :
+              ready ? `<button type="button" class="btn" style="background:#f59e0b;color:#000;padding:6px 12px;font-size:12px;" onclick="claimQuest('${q.id}')">Claim +${q.cow}🪙</button>` :
+              `<span style="font-size:11px;color:#6b7280;">+${q.cow} 🪙</span>`}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function claimQuest(id) {
+      if (state.claimedQuests.includes(id)) return;
+      const q = QUESTS.find(x => x.id === id);
+      state.claimedQuests.push(id);
+      state.cowoncy += q.cow;
+      state.essence += q.ess;
+      toast('📜 Quest Reward Claimed! +' + q.cow + ' 🪙');
+      syncToCloud(); renderAll();
+    }
+
+    function setBet(game, val, el) {
+      const amt = val === 'all' ? Math.max(50, state.cowoncy) : val;
+      bets[game] = amt;
+      el.parentElement.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+      el.classList.add('active');
+      if (game === 'cf') document.getElementById('cf-result').innerHTML = 'Bet: <strong class="gold">' + amt.toLocaleString() + ' 🪙</strong>';
+      if (game === 'slot') document.getElementById('slot-msg').textContent = 'Bet: ' + amt.toLocaleString() + ' 🪙';
+    }
+
+    function playCoinflip(pick) {
+      const b = bets.cf;
+      if (state.cowoncy < b) return toast('Not enough Cowoncy!');
+      const res = Math.random() < 0.5 ? 'Heads' : 'Tails';
+      if (res === pick) {
+        state.cowoncy += b;
+        document.getElementById('cf-result').innerHTML = `<span class="green" style="font-weight:800;">🎉 ${res}! You WON +${b.toLocaleString()} 🪙!</span>`;
+      } else {
+        state.cowoncy -= b;
+        document.getElementById('cf-result').innerHTML = `<span style="color:#f43f5e;font-weight:800;">💀 ${res}! You lost ${b.toLocaleString()} 🪙</span>`;
+      }
+      syncToCloud(); renderAll();
+    }
+
+    function playSlots() {
+      const b = bets.slot;
+      if (state.cowoncy < b) return toast('Not enough Cowoncy!');
+      state.cowoncy -= b;
+      const syms = ['🍒','🍋','🍇','🔔','💎','7️⃣'];
+      const s1 = syms[Math.floor(Math.random()*syms.length)];
+      const s2 = syms[Math.floor(Math.random()*syms.length)];
+      const s3 = syms[Math.floor(Math.random()*syms.length)];
+      document.getElementById('r1').textContent = s1;
+      document.getElementById('r2').textContent = s2;
+      document.getElementById('r3').textContent = s3;
+
+      let mult = 0;
+      if (s1 === s2 && s2 === s3) mult = s1 === '7️⃣' ? 10 : 5;
+      else if (s1 === s2 || s2 === s3 || s1 === s3) mult = 1.5;
+
+      if (mult > 0) {
+        const win = Math.round(b * mult);
+        state.cowoncy += win;
+        document.getElementById('slot-msg').innerHTML = `<span class="green" style="font-weight:800;">🎉 ${mult}x WIN! +${win.toLocaleString()} 🪙</span>`;
+      } else {
+        document.getElementById('slot-msg').textContent = 'No match! Try again.';
+      }
+      syncToCloud(); renderAll();
+    }
+
+    function toast(msg) {
+      const box = document.getElementById('toast-box');
+      const el = document.createElement('div');
+      el.className = 'toast';
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => el.remove(), 2600);
+    }
+
+    connectSocket();
+  </script>
+</body>
+</html>
