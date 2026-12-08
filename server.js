@@ -27,6 +27,62 @@ function pickFightMob(requestedMobId) {
   const randKey = keys[Math.floor(Math.random() * keys.length)];
   return MOBS[randKey];
 }
+function handleGift(sender, recipient, giftType, value) {
+  if (!sender || !recipient) {
+    return { ok: false, message: 'Player nahi mila.' };
+  }
+  if (sender.username === recipient.username) {
+    return { ok: false, message: 'Khud ko gift nahi bhej sakte.' };
+  }
+
+  if (giftType === 'currency') {
+    const amount = Number(value);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      return { ok: false, message: 'Sahi amount daalein.' };
+    }
+    sender.cowoncy = (sender.cowoncy || 0) - amount;
+    recipient.cowoncy = (recipient.cowoncy || 0) + amount;
+    return { ok: true, message: `${amount} currency bhej di gayi.` };
+  }
+
+  if (giftType === 'luck') {
+    const luckAmount = Number(value);
+    if (!Number.isFinite(luckAmount) || luckAmount <= 0) {
+      return { ok: false, message: 'Sahi luck value daalein.' };
+    }
+    sender.luck = (sender.luck || 0) - luckAmount;
+    recipient.luck = (recipient.luck || 0) + luckAmount;
+    return { ok: true, message: `${luckAmount} luck bhej diya gaya.` };
+  }
+
+  if (giftType === 'essence') {
+    const essenceAmount = Number(value);
+    if (!Number.isFinite(essenceAmount) || essenceAmount <= 0) {
+      return { ok: false, message: 'Sahi essence value daalein.' };
+    }
+    sender.essence = (sender.essence || 0) - essenceAmount;
+    recipient.essence = (recipient.essence || 0) + essenceAmount;
+    return { ok: true, message: `${essenceAmount} essence bhej diya gaya.` };
+  }
+
+  if (giftType === 'bod') {
+    const bodId = String(value || '').trim();
+    if (!bodId) {
+      return { ok: false, message: 'Bod ID daalein.' };
+    }
+    sender.bods = Array.isArray(sender.bods) ? sender.bods : [];
+    recipient.bods = Array.isArray(recipient.bods) ? recipient.bods : [];
+    const idx = sender.bods.indexOf(bodId);
+    if (idx === -1) {
+      return { ok: false, message: 'Aapke paas ye bod nahi hai.' };
+    }
+    sender.bods.splice(idx, 1);
+    recipient.bods.push(bodId);
+    return { ok: true, message: `Bod (${bodId}) bhej diya gaya.` };
+  }
+
+  return { ok: false, message: 'Galat gift type.' };
+}
 
 function defaultPlayerRecord(username) {
   return {
