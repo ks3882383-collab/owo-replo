@@ -9,79 +9,22 @@ const PLAYERS_FILE = path.join(DATA_DIR, 'players.json');
 const VIP_USER = 'vanshsaini001';
 const MAX_VIP_NUM = 999999999;
 
+const CUSTOM_MOBS = [
+  { id: 'slime_king', name: 'Slime King', emoji: '🟢', rarity: 'Uncommon', hp: 140, str: 24, mag: 18, cow: 220, xp: 55 },
+  { id: 'dire_wolf', name: 'Dire Wolf Alpha', emoji: '🐺', rarity: 'Rare', hp: 230, str: 42, mag: 26, cow: 460, xp: 105 },
+  { id: 'ancient_golem', name: 'Ancient Golem', emoji: '🗿', rarity: 'Epic', hp: 420, str: 68, mag: 40, cow: 980, xp: 210 },
+  { id: 'abyss_dragon', name: 'Abyssal Dragon', emoji: '🐉', rarity: 'Legendary', hp: 740, str: 118, mag: 112, cow: 2200, xp: 450 },
+  { id: 'void_emperor', name: 'Void Sovereign', emoji: '👑', rarity: 'Hidden', hp: 1150, str: 165, mag: 170, cow: 4500, xp: 850 }
+];
+
 if (!fs.existsSync(DATA_DIR)) {
   fs.mkdirSync(DATA_DIR, { recursive: true });
 }
-const MOBS = {
-  slime: { id: 'slime', name: 'Slime', hp: 80, atk: 10, reward: 150 },
-  wolf: { id: 'wolf', name: 'Dire Wolf', hp: 180, atk: 22, reward: 400 },
-  golem: { id: 'golem', name: 'Ancient Golem', hp: 420, atk: 38, reward: 1100 },
-  dragon_boss: { id: 'dragon_boss', name: 'Abyssal Dragon', hp: 1200, atk: 75, reward: 3500 }
-};
 
-function pickFightMob(requestedMobId) {
-  if (requestedMobId && requestedMobId !== 'auto' && MOBS[requestedMobId]) {
-    return MOBS[requestedMobId];
-  }
-  const keys = Object.keys(MOBS);
-  const randKey = keys[Math.floor(Math.random() * keys.length)];
-  return MOBS[randKey];
-}
-function handleGift(sender, recipient, giftType, value) {
-  if (!sender || !recipient) {
-    return { ok: false, message: 'Player nahi mila.' };
-  }
-  if (sender.username === recipient.username) {
-    return { ok: false, message: 'Khud ko gift nahi bhej sakte.' };
-  }
+const cleanName = s => String(s || '').replace(/[^A-Za-z0-9 _.-]/g, '').trim().slice(0, 20);
 
-  if (giftType === 'currency') {
-    const amount = Number(value);
-    if (!Number.isFinite(amount) || amount <= 0) {
-      return { ok: false, message: 'Sahi amount daalein.' };
-    }
-    sender.cowoncy = (sender.cowoncy || 0) - amount;
-    recipient.cowoncy = (recipient.cowoncy || 0) + amount;
-    return { ok: true, message: `${amount} currency bhej di gayi.` };
-  }
-
-  if (giftType === 'luck') {
-    const luckAmount = Number(value);
-    if (!Number.isFinite(luckAmount) || luckAmount <= 0) {
-      return { ok: false, message: 'Sahi luck value daalein.' };
-    }
-    sender.luck = (sender.luck || 0) - luckAmount;
-    recipient.luck = (recipient.luck || 0) + luckAmount;
-    return { ok: true, message: `${luckAmount} luck bhej diya gaya.` };
-  }
-
-  if (giftType === 'essence') {
-    const essenceAmount = Number(value);
-    if (!Number.isFinite(essenceAmount) || essenceAmount <= 0) {
-      return { ok: false, message: 'Sahi essence value daalein.' };
-    }
-    sender.essence = (sender.essence || 0) - essenceAmount;
-    recipient.essence = (recipient.essence || 0) + essenceAmount;
-    return { ok: true, message: `${essenceAmount} essence bhej diya gaya.` };
-  }
-
-  if (giftType === 'bod') {
-    const bodId = String(value || '').trim();
-    if (!bodId) {
-      return { ok: false, message: 'Bod ID daalein.' };
-    }
-    sender.bods = Array.isArray(sender.bods) ? sender.bods : [];
-    recipient.bods = Array.isArray(recipient.bods) ? recipient.bods : [];
-    const idx = sender.bods.indexOf(bodId);
-    if (idx === -1) {
-      return { ok: false, message: 'Aapke paas ye bod nahi hai.' };
-    }
-    sender.bods.splice(idx, 1);
-    recipient.bods.push(bodId);
-    return { ok: true, message: `Bod (${bodId}) bhej diya gaya.` };
-  }
-
-  return { ok: false, message: 'Galat gift type.' };
+function isVipName(name) {
+  return typeof name === 'string' && name.trim().toLowerCase() === VIP_USER;
 }
 
 function defaultPlayerRecord(username) {
@@ -91,6 +34,7 @@ function defaultPlayerRecord(username) {
     xp: 0,
     cowoncy: 500,
     essence: 10,
+    bonusLuck: 0,
     hunts: 0,
     wins: 0,
     streak: 0,
@@ -106,46 +50,62 @@ function defaultPlayerRecord(username) {
     ownedWeapons: ['stick'],
     upgrades: { luck: 0, trap: 0, greed: 0, core: 0 },
     claimedQuests: [],
+    customMobId: 'slime_king',
     updatedAt: Date.now()
   };
 }
 
-function isVipName(name) {
-  return typeof name === 'string' && name.trim().toLowerCase() === VIP_USER;
-}
-
 function sanitizePlayer(raw, fallbackName) {
-  const uname = cleanName(raw && raw.username ? raw.username : fallbackName);
+  const uname = cleanName(raw && raw.username ? raw.username : fallbackName) || 'Player';
   const base = defaultPlayerRecord(uname);
-  const rec = Object.assign({}, base, raw || {});
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const rec = Object.assign({}, base, src);
+
   rec.username = uname;
   rec.lvl = Math.max(1, parseInt(rec.lvl, 10) || 1);
   rec.xp = Math.max(0, parseInt(rec.xp, 10) || 0);
   rec.cowoncy = Number.isFinite(Number(rec.cowoncy)) ? Math.max(0, Number(rec.cowoncy)) : 500;
   rec.essence = Number.isFinite(Number(rec.essence)) ? Math.max(0, Number(rec.essence)) : 10;
+  rec.bonusLuck = Number.isFinite(Number(rec.bonusLuck)) ? Math.max(0, Number(rec.bonusLuck)) : 0;
   rec.hunts = Math.max(0, parseInt(rec.hunts, 10) || 0);
   rec.wins = Math.max(0, parseInt(rec.wins, 10) || 0);
   rec.streak = Math.max(0, parseInt(rec.streak, 10) || 0);
   rec.lastDaily = Number(rec.lastDaily) || 0;
   rec.prayLeft = Math.max(0, parseInt(rec.prayLeft, 10) || 0);
+
   rec.friends = Array.isArray(rec.friends)
     ? [...new Set(rec.friends.map(f => cleanName(f).toLowerCase()).filter(Boolean))]
     : [];
-  rec.zoo = rec.zoo && typeof rec.zoo === 'object' ? rec.zoo : base.zoo;
-  rec.team = Array.isArray(rec.team) ? rec.team.slice(0, 3) : base.team;
+
+  rec.zoo = rec.zoo && typeof rec.zoo === 'object' && !Array.isArray(rec.zoo)
+    ? Object.assign({}, rec.zoo)
+    : Object.assign({}, base.zoo);
+
+  rec.team = Array.isArray(rec.team) ? rec.team.slice(0, 3) : base.team.slice();
   while (rec.team.length < 3) rec.team.push(null);
-  rec.teamWeapons = Array.isArray(rec.teamWeapons) ? rec.teamWeapons.slice(0, 3) : base.teamWeapons;
+
+  rec.teamWeapons = Array.isArray(rec.teamWeapons) ? rec.teamWeapons.slice(0, 3) : base.teamWeapons.slice();
   while (rec.teamWeapons.length < 3) rec.teamWeapons.push(null);
-  rec.ownedWeapons = Array.isArray(rec.ownedWeapons) && rec.ownedWeapons.length ? rec.ownedWeapons : ['stick'];
+
+  rec.ownedWeapons = Array.isArray(rec.ownedWeapons) && rec.ownedWeapons.length
+    ? [...new Set(rec.ownedWeapons)]
+    : ['stick'];
+
   rec.upgrades = Object.assign({ luck: 0, trap: 0, greed: 0, core: 0 }, rec.upgrades || {});
-  rec.claimedQuests = Array.isArray(rec.claimedQuests) ? rec.claimedQuests : [];
+  rec.claimedQuests = Array.isArray(rec.claimedQuests) ? [...new Set(rec.claimedQuests)] : [];
+  rec.customMobId = CUSTOM_MOBS.some(m => m.id === rec.customMobId) ? rec.customMobId : 'slime_king';
   rec.updatedAt = Date.now();
 
   if (isVipName(uname)) {
     rec.cowoncy = MAX_VIP_NUM;
     rec.essence = MAX_VIP_NUM;
+    rec.bonusLuck = Math.max(rec.bonusLuck, 998.99);
     rec.ownedWeapons = ['stick', 'sword', 'wand', 'vampfang', 'dragonbow', 'celestorb'];
-    const allIds = ['mouse','chick','frog','bunny','fox','boar','owl','penguin','wolf','eagle','octopus','tiger','gorilla','scorpion','unicorn','trex','shark','dragon','phoenix','mammoth','kitsune','leviathan','celestial','voidcat'];
+    const allIds = [
+      'mouse','chick','frog','bunny','fox','boar','owl','penguin',
+      'wolf','eagle','octopus','tiger','gorilla','scorpion','unicorn','trex',
+      'shark','dragon','phoenix','mammoth','kitsune','leviathan','celestial','voidcat'
+    ];
     allIds.forEach(id => {
       const prev = rec.zoo[id];
       rec.zoo[id] = {
@@ -155,6 +115,7 @@ function sanitizePlayer(raw, fallbackName) {
       };
     });
   }
+
   return rec;
 }
 
@@ -163,7 +124,12 @@ try {
   if (fs.existsSync(PLAYERS_FILE)) {
     const parsed = JSON.parse(fs.readFileSync(PLAYERS_FILE, 'utf8'));
     if (parsed && typeof parsed === 'object') {
-      playersStore = parsed;
+      for (const [k, v] of Object.entries(parsed)) {
+        const cleanK = cleanName(k).toLowerCase();
+        if (cleanK) {
+          playersStore[cleanK] = sanitizePlayer(v, (v && v.username) || cleanK);
+        }
+      }
     }
   }
 } catch (err) {
@@ -172,18 +138,28 @@ try {
 
 function persistStore() {
   try {
-    fs.writeFileSync(PLAYERS_FILE, JSON.stringify(playersStore, null, 2), 'utf8');
+    const tmpFile = PLAYERS_FILE + '.tmp';
+    fs.writeFileSync(tmpFile, JSON.stringify(playersStore, null, 2), 'utf8');
+    fs.renameSync(tmpFile, PLAYERS_FILE);
   } catch (err) {
     console.error('Failed to write players.json:', err.message);
   }
 }
 
-const cleanName = s => String(s || '').replace(/[^A-Za-z0-9 _.-]/g, '').trim().slice(0, 20);
 const send = (ws, type, data) => {
   if (ws && ws.readyState === 1) {
     ws.send(JSON.stringify({ type, data: data || {} }));
   }
 };
+
+function sendToPlayerKey(playerKey, type, data) {
+  const targetK = String(playerKey || '').toLowerCase();
+  wss.clients.forEach(client => {
+    if (client.registered && client.playerKey === targetK) {
+      send(client, type, data);
+    }
+  });
+}
 
 function getPublicRoster(requesterKey = '') {
   const onlineKeys = new Set();
@@ -192,11 +168,7 @@ function getPublicRoster(requesterKey = '') {
   });
 
   return Object.entries(playersStore)
-    .filter(([key, rec]) => {
-      if (!rec || !rec.username) return false;
-      if (isVipName(rec.username)) return false; // keep hidden VIP account out of public roster
-      return true;
-    })
+    .filter(([key, rec]) => rec && rec.username && !isVipName(rec.username))
     .map(([key, rec]) => {
       const teamSummary = (rec.team || []).filter(Boolean).map(petId => ({
         id: petId,
@@ -216,13 +188,90 @@ function getPublicRoster(requesterKey = '') {
 function broadcastLobby() {
   wss.clients.forEach(client => {
     if (client.registered && client.playerKey) {
-      const myRec = playersStore[client.playerKey] || {};
+      const myRec = sanitizePlayer(playersStore[client.playerKey], client.playerKey);
+      playersStore[client.playerKey] = myRec;
       send(client, 'lobby_update', {
         players: getPublicRoster(client.playerKey),
-        friends: Array.isArray(myRec.friends) ? myRec.friends : []
+        friends: myRec.friends
       });
     }
   });
+}
+
+function applyGift(senderRec, recipientRec, giftType, rawValue) {
+  const senderVip = isVipName(senderRec.username);
+  const recipientVip = isVipName(recipientRec.username);
+
+  if (giftType === 'cowoncy') {
+    const amount = Math.floor(Number(rawValue));
+    if (!Number.isFinite(amount) || amount <= 0) {
+      return { ok: false, msg: 'Sahi cowoncy amount daalein.' };
+    }
+    if (!senderVip && senderRec.cowoncy < amount) {
+      return { ok: false, msg: 'Aapke paas itni cowoncy nahi hai.' };
+    }
+    if (!senderVip) senderRec.cowoncy -= amount;
+    if (!recipientVip) recipientRec.cowoncy += amount;
+    return { ok: true, msg: `${amount.toLocaleString()} 🪙 gift bhej diya gaya!` };
+  }
+
+  if (giftType === 'essence') {
+    const amount = Math.floor(Number(rawValue));
+    if (!Number.isFinite(amount) || amount <= 0) {
+      return { ok: false, msg: 'Sahi essence amount daalein.' };
+    }
+    if (!senderVip && senderRec.essence < amount) {
+      return { ok: false, msg: 'Aapke paas itna essence nahi hai.' };
+    }
+    if (!senderVip) senderRec.essence -= amount;
+    if (!recipientVip) recipientRec.essence += amount;
+    return { ok: true, msg: `${amount.toLocaleString()} 🔮 essence bhej diya gaya!` };
+  }
+
+  if (giftType === 'luck') {
+    const luckVal = Number(rawValue);
+    if (!Number.isFinite(luckVal) || luckVal <= 0 || luckVal > 50) {
+      return { ok: false, msg: '0.05 se 50 ke beech luck value daalein.' };
+    }
+    const rounded = +luckVal.toFixed(2);
+    if (!senderVip && (senderRec.bonusLuck || 0) < rounded) {
+      return { ok: false, msg: 'Aapke paas itna bonus luck nahi hai.' };
+    }
+    if (!senderVip) senderRec.bonusLuck = +Math.max(0, (senderRec.bonusLuck || 0) - rounded).toFixed(2);
+    recipientRec.bonusLuck = +((recipientRec.bonusLuck || 0) + rounded).toFixed(2);
+    return { ok: true, msg: `+${rounded.toFixed(2)}x luck gift bhej diya gaya!` };
+  }
+
+  if (giftType === 'pet') {
+    const petId = String(rawValue || '').trim().toLowerCase();
+    if (!petId) {
+      return { ok: false, msg: 'Pet chunein ya pet ID daalein.' };
+    }
+    const senderPet = senderRec.zoo && senderRec.zoo[petId];
+    if (!senderVip && (!senderPet || (senderPet.count || 0) < 1)) {
+      return { ok: false, msg: 'Aapke paas ye pet nahi hai.' };
+    }
+
+    const transferredLvl = senderPet ? Math.max(1, senderPet.lvl || 1) : 1;
+    if (!senderVip) {
+      senderPet.count -= 1;
+      if (senderPet.count <= 0) {
+        delete senderRec.zoo[petId];
+        senderRec.team = senderRec.team.map(id => (id === petId ? null : id));
+      }
+    }
+
+    if (!recipientRec.zoo[petId]) {
+      recipientRec.zoo[petId] = { count: 1, lvl: transferredLvl, xp: 0 };
+    } else {
+      recipientRec.zoo[petId].count = (recipientRec.zoo[petId].count || 0) + 1;
+      recipientRec.zoo[petId].lvl = Math.max(recipientRec.zoo[petId].lvl || 1, transferredLvl);
+    }
+
+    return { ok: true, msg: `Pet (${petId}) gift bhej diya gaya!` };
+  }
+
+  return { ok: false, msg: 'Galat gift type.' };
 }
 
 const server = http.createServer((req, res) => {
@@ -275,7 +324,8 @@ wss.on('connection', ws => {
         username: record.username,
         isVip: isVipName(record.username),
         state: record,
-        players: getPublicRoster(key)
+        players: getPublicRoster(key),
+        customMobs: CUSTOM_MOBS
       });
       broadcastLobby();
       return;
@@ -284,47 +334,21 @@ wss.on('connection', ws => {
     if (!ws.registered || !ws.playerKey) return;
 
     if (msg.type === 'sync_state') {
-      const currentRec = playersStore[ws.playerKey] || defaultPlayerRecord(d.username || ws.playerKey);
-      const merged = sanitizePlayer(Object.assign({}, currentRec, d.state || {}, {
-        username: currentRec.username || d.username || ws.playerKey
-      }), currentRec.username || ws.playerKey);
+      if (!d.state || typeof d.state !== 'object') return;
+      const currentRec = sanitizePlayer(playersStore[ws.playerKey], ws.playerKey);
+      const merged = sanitizePlayer(
+        Object.assign({}, currentRec, d.state, {
+          username: currentRec.username,
+          friends: currentRec.friends
+        }),
+        currentRec.username
+      );
       playersStore[ws.playerKey] = merged;
       persistStore();
-      send(ws, 'saved_ok', { updatedAt: merged.updatedAt });
+      send(ws, 'saved_ok', { updatedAt: merged.updatedAt, state: merged });
       broadcastLobby();
       return;
     }
-  if (msg.type === 'start_fight') {
-    const mob = pickFightMob(d.mobId || msg.mobId);
-    send(ws, 'fight_started', { mob });
-    return;
-  }
-
-  if (msg.type === 'send_gift') {
-    const sender = playersStore[ws.playerKey];
-    const targetName = cleanName(d.toUser || msg.toUser || '');
-    const targetKey = targetName.toLowerCase();
-    const recipient = playersStore[targetKey];
-    const gType = d.giftType || msg.giftType;
-    const gVal = d.value !== undefined ? d.value : msg.value;
-
-    const result = handleGift(sender, recipient, gType, gVal);
-    if (!result.ok) {
-      return send(ws, 'gift_result', { ok: false, msg: result.message });
-    }
-
-    playersStore[ws.playerKey] = sanitizePlayer(sender, sender.username || ws.playerKey);
-    playersStore[targetKey] = sanitizePlayer(recipient, recipient.username || targetName);
-    persistStore();
-    broadcastLobby();
-
-    send(ws, 'gift_result', {
-      ok: true,
-      msg: result.message,
-      state: playersStore[ws.playerKey]
-    });
-    return;
-  }
 
     if (msg.type === 'toggle_friend') {
       const targetName = cleanName(d.target);
@@ -349,6 +373,49 @@ wss.on('connection', ws => {
         isFriend: nowFriend,
         friends: me.friends
       });
+      broadcastLobby();
+      return;
+    }
+
+    if (msg.type === 'send_gift') {
+      const targetName = cleanName(d.toUser);
+      const targetKey = targetName.toLowerCase();
+      if (!targetKey) {
+        return send(ws, 'gift_result', { ok: false, msg: 'Recipient username daalein.' });
+      }
+      if (targetKey === ws.playerKey) {
+        return send(ws, 'gift_result', { ok: false, msg: 'Khud ko gift nahi bhej sakte.' });
+      }
+      if (!playersStore[targetKey]) {
+        return send(ws, 'gift_result', { ok: false, msg: 'Ye player server par nahi mila.' });
+      }
+
+      const sender = sanitizePlayer(playersStore[ws.playerKey], ws.playerKey);
+      const recipient = sanitizePlayer(playersStore[targetKey], targetKey);
+      const giftType = String(d.giftType || '').trim();
+      const resGift = applyGift(sender, recipient, giftType, d.value);
+
+      if (!resGift.ok) {
+        return send(ws, 'gift_result', { ok: false, msg: resGift.msg });
+      }
+
+      playersStore[ws.playerKey] = sanitizePlayer(sender, sender.username);
+      playersStore[targetKey] = sanitizePlayer(recipient, recipient.username);
+      persistStore();
+
+      send(ws, 'gift_result', {
+        ok: true,
+        msg: resGift.msg,
+        state: playersStore[ws.playerKey]
+      });
+
+      sendToPlayerKey(targetKey, 'gift_received', {
+        from: sender.username,
+        giftType,
+        msg: `${sender.username} ne aapko gift bheja: ${resGift.msg}`,
+        state: playersStore[targetKey]
+      });
+
       broadcastLobby();
       return;
     }
@@ -381,6 +448,18 @@ wss.on('connection', ws => {
       playersStore[ws.playerKey] = sanitizePlayer(challenger, challenger.username);
       persistStore();
 
+      const isFriendFight = defender.friends.includes(ws.playerKey) || challenger.friends.includes(targetKey);
+      if (isFriendFight) {
+        sendToPlayerKey(targetKey, 'friend_fight_alert', {
+          challenger: challenger.username,
+          defender: defender.username,
+          challengerWon: won,
+          msg: won
+            ? `⚔️ Friend Alert: ${challenger.username} ne aapse battle jeet li!`
+            : `⚔️ Friend Alert: ${challenger.username} ne aapse battle ki, aur aapne defend kar liya!`
+        });
+      }
+
       send(ws, 'fight_settled', {
         won,
         opponent: defender.username,
@@ -394,6 +473,7 @@ wss.on('connection', ws => {
 
     if (msg.type === 'get_lobby') {
       const me = sanitizePlayer(playersStore[ws.playerKey], ws.playerKey);
+      playersStore[ws.playerKey] = me;
       send(ws, 'lobby_update', {
         players: getPublicRoster(ws.playerKey),
         friends: me.friends
