@@ -1334,5 +1334,38 @@
 
     connectSocket();
   </script>
+<script>
+  document.getElementById('startFightBtn')?.addEventListener('click', () => {
+    const selectedMob = document.getElementById('mobSelect').value;
+    if (window.socket && window.socket.readyState === WebSocket.OPEN) {
+      window.socket.send(JSON.stringify({
+        type: 'start_fight',
+        mobId: selectedMob
+      }));
+    }
+  });
+
+  document.getElementById('sendGiftBtn')?.addEventListener('click', () => {
+    const toUser = document.getElementById('giftToUser').value.trim();
+    const giftType = document.getElementById('giftType').value;
+    const value = document.getElementById('giftAmountOrId').value.trim();
+    const statusEl = document.getElementById('giftStatus');
+
+    if (!toUser || !value) {
+      statusEl.textContent = 'Friend aur amount/ID dono bharna zaroori hai.';
+      return;
+    }
+
+    if (window.socket && window.socket.readyState === WebSocket.OPEN) {
+      window.socket.send(JSON.stringify({
+        type: 'send_gift',
+        toUser,
+        giftType,
+        value
+      }));
+      statusEl.textContent = 'Gift bheja ja raha hai...';
+    }
+  });
+</script>
 </body>
 </html>
