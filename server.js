@@ -1,6 +1,7 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
 
 const PORT = process.env.PORT || 3000;
@@ -22,14 +23,20 @@ if (!fs.existsSync(DATA_DIR)) {
 }
 
 const cleanName = s => String(s || '').replace(/[^A-Za-z0-9 _.-]/g, '').trim().slice(0, 20);
+const cleanPass = s => String(s || '').trim().slice(0, 64);
+
+function hashPassword(secret) {
+  return crypto.createHash('sha256').update(String(secret || '')).digest('hex');
+}
 
 function isVipName(name) {
   return typeof name === 'string' && name.trim().toLowerCase() === VIP_USER;
 }
 
-function defaultPlayerRecord(username) {
+function defaultPlayerRecord(username, passwordHash = '') {
   return {
     username,
+    passwordHash,
     lvl: 1,
     xp: 0,
     cowoncy: 500,
@@ -57,11 +64,12 @@ function defaultPlayerRecord(username) {
 
 function sanitizePlayer(raw, fallbackName) {
   const uname = cleanName(raw && raw.username ? raw.username : fallbackName) || 'Player';
-  const base = defaultPlayerRecord(uname);
+  const base = defaultPlayerRecord(uname, raw && raw.passwordHash ? raw.passwordHash : '');
   const src = raw && typeof raw === 'object' ? raw : {};
   const rec = Object.assign({}, base, src);
 
   rec.username = uname;
+  rec.passwordHash = typeof rec.passwordHash === 'string' ? rec.passwordHash : '';
   rec.lvl = Math.max(1, parseInt(rec.lvl, 10) || 1);
   rec.xp = Math.max(0, parseInt(rec.xp, 10) || 0);
   rec.cowoncy = Number.isFinite(Number(rec.cowoncy)) ? Math.max(0, Number(rec.cowoncy)) : 500;
@@ -119,6 +127,12 @@ function sanitizePlayer(raw, fallbackName) {
   return rec;
 }
 
+function toSafeClientState(rec) {
+  const safe = Object.assign({}, rec);
+  delete safe.passwordHash;
+  return safe;
+}
+
 let playersStore = {};
 try {
   if (fs.existsSync(PLAYERS_FILE)) {
@@ -168,7 +182,7 @@ function getPublicRoster(requesterKey = '') {
   });
 
   return Object.entries(playersStore)
-    .filter(([key, rec]) => rec && rec.username && !isVipName(rec.username))
+    .filter(([key, rec]) => rec && rec.username)
     .map(([key, rec]) => {
       const teamSummary = (rec.team || []).filter(Boolean).map(petId => ({
         id: petId,
@@ -176,6 +190,7 @@ function getPublicRoster(requesterKey = '') {
       }));
       return {
         username: rec.username,
+        isVip: isVipName(rec.username),
         lvl: rec.lvl || 1,
         wins: rec.wins || 0,
         online: onlineKeys.has(key),
@@ -308,12 +323,30 @@ wss.on('connection', ws => {
 
     if (msg.type === 'login') {
       const uname = cleanName(d.username);
+      const pass = cleanPass(d.password);
       if (!uname) {
         return send(ws, 'error', { msg: 'Please enter a valid username.' });
       }
+      if (!pass || pass.length < 4) {
+        return send(ws, 'error', { msg: 'Password / PIN kam se kam 4 characters ka hona chahiye.' });
+      }
+
       const key = uname.toLowerCase();
       const existing = playersStore[key];
-      const record = sanitizePlayer(existing || { username: uname }, uname);
+      const incomingHash = hashPassword(pass);
+
+      let record;
+      if (existing) {
+        if (!existing.passwordHash) {
+          existing.passwordHash = incomingHash;
+        } else if (existing.passwordHash !== incomingHash) {
+          return send(ws, 'error', { msg: 'Galat Password! Is account ka sahi password daalein.' });
+        }
+        record = sanitizePlayer(existing, uname);
+      } else {
+        record = sanitizePlayer(defaultPlayerRecord(uname, incomingHash), uname);
+      }
+
       playersStore[key] = record;
       persistStore();
 
@@ -323,7 +356,7 @@ wss.on('connection', ws => {
       send(ws, 'login_ok', {
         username: record.username,
         isVip: isVipName(record.username),
-        state: record,
+        state: toSafeClientState(record),
         players: getPublicRoster(key),
         customMobs: CUSTOM_MOBS
       });
@@ -336,16 +369,20 @@ wss.on('connection', ws => {
     if (msg.type === 'sync_state') {
       if (!d.state || typeof d.state !== 'object') return;
       const currentRec = sanitizePlayer(playersStore[ws.playerKey], ws.playerKey);
+      const safeIncoming = Object.assign({}, d.state);
+      delete safeIncoming.passwordHash;
+
       const merged = sanitizePlayer(
-        Object.assign({}, currentRec, d.state, {
+        Object.assign({}, currentRec, safeIncoming, {
           username: currentRec.username,
+          passwordHash: currentRec.passwordHash,
           friends: currentRec.friends
         }),
         currentRec.username
       );
       playersStore[ws.playerKey] = merged;
       persistStore();
-      send(ws, 'saved_ok', { updatedAt: merged.updatedAt, state: merged });
+      send(ws, 'saved_ok', { updatedAt: merged.updatedAt, state: toSafeClientState(merged) });
       broadcastLobby();
       return;
     }
@@ -353,7 +390,7 @@ wss.on('connection', ws => {
     if (msg.type === 'toggle_friend') {
       const targetName = cleanName(d.target);
       const targetKey = targetName.toLowerCase();
-      if (!targetKey || targetKey === ws.playerKey || isVipName(targetName)) return;
+      if (!targetKey || targetKey === ws.playerKey) return;
       if (!playersStore[targetKey]) return send(ws, 'error', { msg: 'Player not found on server.' });
 
       const me = sanitizePlayer(playersStore[ws.playerKey], ws.playerKey);
@@ -406,14 +443,14 @@ wss.on('connection', ws => {
       send(ws, 'gift_result', {
         ok: true,
         msg: resGift.msg,
-        state: playersStore[ws.playerKey]
+        state: toSafeClientState(playersStore[ws.playerKey])
       });
 
       sendToPlayerKey(targetKey, 'gift_received', {
         from: sender.username,
         giftType,
         msg: `${sender.username} ne aapko gift bheja: ${resGift.msg}`,
-        state: playersStore[targetKey]
+        state: toSafeClientState(playersStore[targetKey])
       });
 
       broadcastLobby();
@@ -465,7 +502,7 @@ wss.on('connection', ws => {
         opponent: defender.username,
         rewardCow: won ? rewardCow : 0,
         rewardXp: won ? rewardXp : 0,
-        state: playersStore[ws.playerKey]
+        state: toSafeClientState(playersStore[ws.playerKey])
       });
       broadcastLobby();
       return;
