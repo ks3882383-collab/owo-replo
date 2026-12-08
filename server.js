@@ -12,6 +12,21 @@ const MAX_VIP_NUM = 999999999;
 if (!fs.existsSync(DATA_DIR)) {
   fs.mkdirSync(DATA_DIR, { recursive: true });
 }
+const MOBS = {
+  slime: { id: 'slime', name: 'Slime', hp: 80, atk: 10, reward: 150 },
+  wolf: { id: 'wolf', name: 'Dire Wolf', hp: 180, atk: 22, reward: 400 },
+  golem: { id: 'golem', name: 'Ancient Golem', hp: 420, atk: 38, reward: 1100 },
+  dragon_boss: { id: 'dragon_boss', name: 'Abyssal Dragon', hp: 1200, atk: 75, reward: 3500 }
+};
+
+function pickFightMob(requestedMobId) {
+  if (requestedMobId && requestedMobId !== 'auto' && MOBS[requestedMobId]) {
+    return MOBS[requestedMobId];
+  }
+  const keys = Object.keys(MOBS);
+  const randKey = keys[Math.floor(Math.random() * keys.length)];
+  return MOBS[randKey];
+}
 
 function defaultPlayerRecord(username) {
   return {
