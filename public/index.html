@@ -188,7 +188,20 @@
     <option value="dragon_boss">Abyssal Dragon (Boss)</option>
   </select>
   <button id="startFightBtn" type="button">Fight Selected Mob</button>
+</div><div id="gift-panel" style="margin: 12px 0; border: 1px solid #444; padding: 10px;">
+  <h4>Send a Gift</h4>
+  <input id="giftToUser" type="text" placeholder="Friend username or ID" />
+  <select id="giftType">
+    <option value="currency">Currency (Cowoncy)</option>
+    <option value="luck">Luck Buff</option>
+    <option value="essence">Essence</option>
+    <option value="bod">Bod / Pet</option>
+  </select>
+  <input id="giftAmountOrId" type="text" placeholder="Amount (e.g. 10000000000) or Bod ID" />
+  <button id="sendGiftBtn" type="button">Send Gift</button>
+  <div id="giftStatus"></div>
 </div>
+
 
 
   <!-- TOP HUD -->
