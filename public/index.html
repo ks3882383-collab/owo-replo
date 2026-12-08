@@ -24,6 +24,11 @@
       0%, 100% { box-shadow: 0 0 0 0 rgba(88, 101, 242, 0.35); }
       50% { box-shadow: 0 0 18px 2px rgba(88, 101, 242, 0.18); }
     }
+    @keyframes wonBannerPop {
+      0% { opacity: 0; transform: scale(0.75) translateY(-10px); }
+      65% { opacity: 1; transform: scale(1.04) translateY(0); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
 
     .anim-card { animation: fadeSlideUp 0.28s ease both; }
     .float-emoji { display: inline-block; animation: floatSoft 2.4s ease-in-out infinite; }
@@ -67,10 +72,8 @@
     .btn:hover:not(:disabled) { transform: translateY(-1px); }
     .btn:active:not(:disabled) { transform: scale(0.97); }
     .btn:disabled { opacity: 0.5; cursor: not-allowed; }
-    .btn-primary { width: 100%; padding: 13px; background: #5865f2; color: #fff; font-size: 15px; margin-bottom: 10px; }
+    .btn-primary { width: 100%; padding: 13px; background: #5865f2; color: #fff; font-size: 15px; }
     .btn-primary:hover:not(:disabled) { background: #4752c4; }
-    .btn-guest { width: 100%; padding: 11px; background: #313338; color: #dbdee1; font-size: 13px; border: 1px solid #404249; }
-    .btn-guest:hover:not(:disabled) { background: #3b3d44; }
 
     /* HEADER HUD */
     header {
@@ -188,7 +191,25 @@
       justify-content: space-between; align-items: center; gap: 10px;
     }
 
-    /* MULTIPLAYER / FRIENDS / GIFT */
+    .friend-fight-lobby {
+      background: #191b26; border: 1px solid #6366f1; border-radius: 12px;
+      padding: 12px 14px; margin-bottom: 12px; display: none;
+    }
+
+    .won-by-banner {
+      display: none; margin-top: 12px; padding: 14px 16px; border-radius: 14px;
+      background: linear-gradient(90deg, #14532d, #1e3a8a, #701a75);
+      border: 2px solid #facc15; text-align: center;
+      animation: wonBannerPop 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
+    }
+
+    .rematch-bar {
+      background: #18191c; border: 1px solid #3f4147; border-radius: 12px;
+      padding: 10px 14px; margin-top: 12px; display: none;
+      justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+    }
+
+    /* MULTIPLAYER / FRIENDS / CHAT / VOICE / LEADERBOARD */
     .player-card {
       background: #1b1c20; border: 1px solid #35373c; border-radius: 12px;
       padding: 12px 14px; margin-bottom: 10px;
@@ -196,6 +217,16 @@
       transition: transform 0.14s ease, border-color 0.14s ease;
     }
     .player-card:hover { transform: translateY(-1px); border-color: #4f545c; }
+    .lb-row {
+      background: #1b1c20; border: 1px solid #35373c; border-radius: 10px;
+      padding: 10px 14px; margin-bottom: 8px; display: flex;
+      justify-content: space-between; align-items: center; gap: 10px; font-size: 13px;
+    }
+    .chat-box {
+      background: #141518; border: 1px solid #2f3136; border-radius: 12px;
+      padding: 12px; height: 175px; overflow-y: auto; margin-bottom: 10px; font-size: 12px;
+    }
+    .chat-msg { margin-bottom: 6px; padding: 6px 10px; background: #1e2028; border-radius: 8px; animation: fadeSlideUp 0.15s ease; }
     .dot-online { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #23a55a; margin-right: 4px; }
     .dot-offline { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #6b7280; margin-right: 4px; }
     .btn-sm { padding: 7px 11px; border-radius: 9px; font-size: 12px; font-weight: 700; cursor: pointer; border: none; transition: transform 0.12s ease, opacity 0.15s ease; }
@@ -204,6 +235,9 @@
     .btn-unfriend { background: #313338; color: #dbdee1; border: 1px solid #454850; }
     .btn-fight { background: #e11d48; color: #fff; }
     .btn-gift { background: #f59e0b; color: #111214; }
+    .btn-chat { background: #3b82f6; color: #fff; }
+    .btn-call { background: #8b5cf6; color: #fff; }
+    .btn-danger { background: #7f1d1d; color: #fecaca; border: 1px solid #ef4444; }
 
     .gift-form-grid {
       display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
@@ -239,7 +273,6 @@
       <input type="text" id="username-input" class="login-input" placeholder="Enter Player Username..." maxlength="20" onkeydown="if(event.key==='Enter') document.getElementById('password-input').focus()" />
       <input type="password" id="password-input" class="login-input" placeholder="Enter Account Password / PIN (min 4 chars)..." maxlength="64" onkeydown="if(event.key==='Enter') handleLogin()" />
       <button type="button" id="btn-join" class="btn btn-primary" onclick="handleLogin()">🔐 Login / Register Account</button>
-      <button type="button" class="btn btn-guest" onclick="joinAsGuest()">⚡ Quick Play as Protected Guest</button>
     </div>
   </div>
 
@@ -359,7 +392,17 @@
           <span>⚔️ OwO Battle Arena</span>
           <span style="font-size:12px;color:#a5b4fc;">Wins: <strong id="battle-wins">0</strong> | Streak: <strong id="battle-streak">0</strong> 🔥</span>
         </div>
-        <div class="card-sub">Battle tiers, fight your selected Custom Mob, or challenge real players from the server lobby!</div>
+        <div class="card-sub">Battle tiers, fight your selected Custom Mob, or challenge a friend (Friend Ready → Host Start)!</div>
+
+        <div id="friend-fight-lobby" class="friend-fight-lobby">
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
+            <div>
+              <div style="font-size:11px;font-weight:800;color:#a5b4fc;text-transform:uppercase;">🤝 Friend Fight Room</div>
+              <div id="ffl-status-text" style="font-size:13px;font-weight:700;color:#fff;margin-top:2px;">Waiting for friend...</div>
+            </div>
+            <div id="ffl-actions" style="display:flex;gap:8px;flex-wrap:wrap;"></div>
+          </div>
+        </div>
 
         <div class="mob-banner">
           <div>
@@ -395,6 +438,17 @@
           ⚔️ Find Opponent & Battle!
         </button>
 
+        <div id="won-by-banner" class="won-by-banner">
+          <div style="font-size:11px;font-weight:800;letter-spacing:1.2px;color:#fde047;">🏆 BATTLE RESULT</div>
+          <div id="won-by-title" style="font-size:22px;font-weight:900;color:#fff;margin-top:2px;">WON BY ...</div>
+          <div id="won-by-sub" style="font-size:12px;color:#e2e8f0;margin-top:3px;"></div>
+        </div>
+
+        <div id="rematch-bar" class="rematch-bar">
+          <span id="rematch-label" style="font-size:12px;font-weight:700;color:#e2e8f0;">Last Battle Ready</span>
+          <button type="button" class="btn-sm btn-fight" onclick="rematchLast()">🔁 Rematch Now</button>
+        </div>
+
         <div class="grid-2" style="margin-top:16px;margin-bottom:0;">
           <div style="background:#18191c;padding:12px;border-radius:12px;border:1px solid #313338;">
             <div id="arena-player-title" style="font-size:12px;font-weight:800;color:#818cf8;margin-bottom:8px;">🔵 YOUR SQUAD</div>
@@ -402,7 +456,7 @@
           </div>
           <div style="background:#18191c;padding:12px;border-radius:12px;border:1px solid #313338;">
             <div id="arena-enemy-title" style="font-size:12px;font-weight:800;color:#fb7185;margin-bottom:8px;">🔴 ENEMY SQUAD</div>
-            <div id="arena-enemy-list"><div style="font-size:12px;color:#6b7280;">Click Battle, fight your Custom Mob, or challenge a player in Real Players & Friends...</div></div>
+            <div id="arena-enemy-list"><div style="font-size:12px;color:#6b7280;">Click Battle, fight your Custom Mob, or challenge a friend...</div></div>
           </div>
         </div>
 
@@ -412,8 +466,55 @@
       </div>
     </section>
 
-    <!-- TAB 3: REAL PLAYERS, FRIENDS & GIFT SYSTEM -->
+    <!-- TAB 3: REAL PLAYERS, FRIENDS, CHAT, VOICE CALL, LEADERBOARD & GIFT -->
     <section id="tab-multiplayer" class="tab-panel">
+      <div class="grid-equal-2">
+        <div class="card anim-card">
+          <div class="card-title">
+            <span>💬 Live Chat</span>
+            <span id="chat-target-badge" style="font-size:11px;color:#60a5fa;">Room: All Players</span>
+          </div>
+          <div class="card-sub">Chat with friends or everyone online.</div>
+          <div id="chat-messages" class="chat-box">
+            <div style="color:#6b7280;">No messages yet. Say hi!</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <select id="chat-target-select" class="field-select" style="max-width:140px;">
+              <option value="All">🌐 All Players</option>
+            </select>
+            <input type="text" id="chat-input" class="field-input" style="flex:1;min-width:150px;" placeholder="Type message..." maxlength="240" onkeydown="if(event.key==='Enter') sendChatMessage()" />
+            <button type="button" class="btn-sm btn-chat" onclick="sendChatMessage()">Send</button>
+          </div>
+        </div>
+
+        <div class="card anim-card">
+          <div class="card-title">
+            <span>🎙️ Voice Call</span>
+            <span id="voice-status" style="font-size:11px;color:#c084fc;">Idle</span>
+          </div>
+          <div class="card-sub">Talk live with a friend or online player using your mic.</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+            <select id="voice-target-select" class="field-select" style="flex:1;min-width:150px;">
+              <option value="">Select online player...</option>
+            </select>
+            <button type="button" id="btn-start-call" class="btn-sm btn-call" onclick="startVoiceCall()">📞 Call</button>
+            <button type="button" id="btn-answer-call" class="btn-sm btn-friend" style="display:none;" onclick="answerVoiceCall()">📲 Answer</button>
+            <button type="button" id="btn-hangup-call" class="btn-sm btn-danger" style="display:none;" onclick="hangupVoiceCall()">📴 Hang Up</button>
+          </div>
+          <audio id="remote-audio" autoplay playsinline></audio>
+          <div id="voice-hint" style="font-size:11px;color:#949ba4;">Tip: Choose a player and click Call. Allow mic access when prompted.</div>
+        </div>
+      </div>
+
+      <div class="card anim-card">
+        <div class="card-title">
+          <span>🏆 Top Players Leaderboard</span>
+          <span style="font-size:12px;color:#fbbf24;">Ranked by Wins & Level</span>
+        </div>
+        <div class="card-sub">Compete with other players on the server!</div>
+        <div id="leaderboard-box"></div>
+      </div>
+
       <div class="card anim-card">
         <div class="card-title">
           <span>🎁 Send Gift to Player</span>
@@ -448,9 +549,11 @@
       <div class="card anim-card">
         <div class="card-title">
           <span>🌐 Live Server Players & Friends</span>
-          <span style="font-size:12px;color:#4ade80;">Friends: <strong id="mp-friend-count">0</strong> | Registered Players: <strong id="mp-total-count">0</strong></span>
+          <span style="font-size:12px;color:#4ade80;">Friends: <strong id="mp-friend-count">0</strong> | Requests: <strong id="mp-req-count">0</strong></span>
         </div>
-        <div class="card-sub">All registered players (including VIP) appear here. Friends receive a live alert when you fight them!</div>
+        <div class="card-sub">Send friend requests, accept/decline incoming requests, chat, voice call, or challenge friends to battle!</div>
+
+        <div id="friend-requests-box" style="margin-bottom:14px;"></div>
 
         <div class="grid-equal-2">
           <div>
@@ -458,7 +561,7 @@
             <div id="friends-list-box"></div>
           </div>
           <div>
-            <h3 style="font-size:14px;font-weight:800;color:#f43f5e;margin-bottom:10px;">⚔️ Other Server Players (Non-Friends & Lobby)</h3>
+            <h3 style="font-size:14px;font-weight:800;color:#f43f5e;margin-bottom:10px;">⚔️ Other Server Players</h3>
             <div id="non-friends-list-box"></div>
           </div>
         </div>
@@ -662,10 +765,22 @@
     let autoHuntTimer = null;
     let selectedDiff = 'easy';
     let isBattling = false;
+    let lastBattleContext = null;
+    let fightRoomState = null; // { role: 'host'|'guest', host, guest, guestReady, guestTeam }
+    let pendingVoiceOffer = null;
+    let peerConn = null;
+    let localStream = null;
+    let voicePeerName = '';
     let bets = { cf: 50, slot: 50 };
 
     function isVip(name = currentUser) {
       return typeof name === 'string' && name.trim().toLowerCase() === VIP_USER;
+    }
+
+    function normalizeSlots(arr) {
+      const list = Array.isArray(arr) ? arr.slice(0, 3) : [null, null, null];
+      while (list.length < 3) list.push(null);
+      return list.map(v => (typeof v === 'string' && v.trim() ? v.trim() : null));
     }
 
     function setLoginError(msg) {
@@ -695,49 +810,53 @@
       if (banner) banner.style.display = 'none';
     }
 
-    function connectSocket() {
-      const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-      ws = new WebSocket(proto + '//' + location.host);
-      const pill = document.getElementById('conn-status');
-
-      ws.onopen = () => {
-        pill.textContent = '🟢 Connected to Online Server';
-        pill.className = 'conn-pill live';
-        if (currentUser && currentPassword) {
-          ws.send(JSON.stringify({ type: 'login', data: { username: currentUser, password: currentPassword } }));
-        }
-      };
-
-      ws.onclose = () => {
-        pill.textContent = '🟡 Reconnecting to server...';
-        pill.className = 'conn-pill';
-        setTimeout(connectSocket, 2000);
-      };
-
-      ws.onmessage = ev => {
-        let msg;
-        try { msg = JSON.parse(ev.data); } catch (e) { return; }
-        const d = msg.data || {};
-
-        if (msg.type === 'login_ok') {
-          currentUser = d.username;
-          state = d.state;
-          lobbyPlayers = d.players || [];
-          if (Array.isArray(d.customMobs) && d.customMobs.length) CUSTOM_MOBS = d.customMobs;
-          setLoginError('');
-          document.getElementById('login-screen').style.display = 'none';
-          document.getElementById('hud-username').textContent = currentUser;
-          document.getElementById('hud-vip-badge').style.display = isVip(currentUser) ? 'inline-block' : 'none';
-          renderAll();
-          toast(isVip(currentUser) ? '👑 Welcome VIP vanshsaini001!' : '🌐 Welcome back, ' + currentUser + '!');
-        } else if (msg.type === 'lobby_update') {
-          lobbyPlayers = d.players || [];
-          if (state && Array.isArray(d.friends)) state.friends = d.friends;
-          if (activeTab === 'multiplayer') renderMultiplayer();
-        } else if (msg.type === 'friend_updated') {
-          if (state && Array.isArray(d.friends)) state.friends = d.friends;
-          toast(d.isFriend ? '💚 Added ' + d.target + ' as Friend!' : 'Removed ' + d.target + ' from Friends.');
+    function showWonByAnimation(winnerName, subtitleText = '') {
+      const banner = document.getElementById('won-by-banner');
+      const titleEl = document.getElementById('won-by-title');
+      const subEl = document.getElementById('won-by-sub');
+      if (!banner || !titleEl) return;
+      banner.style.display = 'none';
+      void banner.offsetWidth;
+      titleEl.textContent = `🏆 WON BY ${winnerName.toUpperCase()}!`; if (subEl) subEl.textContent = subtitleText; banner.style.display = 'block'; }  function connectSocket() { const proto = location.protocol === 'https:' ? 'wss:' : 'ws:'; ws = new WebSocket(proto + '//' + location.host); const pill = document.getElementById('conn-status');  ws.onopen = () => { pill.textContent = '🟢 Connected to Online Server'; pill.className = 'conn-pill live'; if (currentUser && currentPassword) { ws.send(JSON.stringify({ type: 'login', data: { username: currentUser, password: currentPassword } })); } };  ws.onclose = () => { pill.textContent = '🟡 Reconnecting to server...'; pill.className = 'conn-pill'; setTimeout(connectSocket, 2000); };  ws.onmessage = ev => { let msg; try { msg = JSON.parse(ev.data); } catch (e) { return; } const d = msg.data \vert{}\vert{} {};  if (msg.type === 'login_ok') { currentUser = d.username; state = d.state; if (state) { state.team = normalizeSlots(state.team); state.teamWeapons = normalizeSlots(state.teamWeapons); state.friendRequestsIn = Array.isArray(d.friendRequestsIn) ? d.friendRequestsIn : (state.friendRequestsIn \vert{}\vert{} []); state.friendRequestsOut = Array.isArray(d.friendRequestsOut) ? d.friendRequestsOut : (state.friendRequestsOut \vert{}\vert{} []); } lobbyPlayers = d.players \vert{}\vert{} []; if (Array.isArray(d.customMobs) && d.customMobs.length) CUSTOM_MOBS = d.customMobs; setLoginError(''); document.getElementById('login-screen').style.display = 'none'; document.getElementById('hud-username').textContent = currentUser; document.getElementById('hud-vip-badge').style.display = isVip(currentUser) ? 'inline-block' : 'none'; renderAll(); toast(isVip(currentUser) ? '👑 Welcome VIP vanshsaini001!' : '🌐 Welcome back, ' + currentUser + '!'); } else if (msg.type === 'lobby_update') { lobbyPlayers = d.players \vert{}\vert{} []; if (state) { if (Array.isArray(d.friends)) state.friends = d.friends; if (Array.isArray(d.friendRequestsIn)) state.friendRequestsIn = d.friendRequestsIn; if (Array.isArray(d.friendRequestsOut)) state.friendRequestsOut = d.friendRequestsOut; } if (activeTab === 'multiplayer') renderMultiplayer(); } else if (msg.type === 'friend_action_ok') { toast(d.msg \vert{}\vert{} 'Friend updated'); } else if (msg.type === 'friend_request_received') { showAlertBanner(d.msg \vert{}\vert{} '👋 New Friend Request!'); } else if (msg.type === 'chat_message') { appendChatMessage(d); } else if (msg.type === 'voice_signal') { handleVoiceSignal(d); } else if (msg.type === 'fight_challenge_in') { fightRoomState = { role: 'guest', host: d.host, guest: d.guest \vert{}\vert{} currentUser, guestReady: false, guestTeam: d.guestTeam \vert{}\vert{} [] }; showAlertBanner(`⚔️ ${d.host} ne aapko Friend Fight ke liye challenge kiya hai! Battle Arena mein Ready karein.`);
+          switchTab('battle');
+          renderFriendFightRoom();
+        } else if (msg.type === 'fight_lobby_update') {
+          const isHost = (d.host || '').toLowerCase() === String(currentUser || '').toLowerCase();
+          fightRoomState = {
+            role: isHost ? 'host' : 'guest',
+            host: d.host,
+            guest: d.guest,
+            guestReady: Boolean(d.guestReady),
+            guestTeam: d.guestTeam || []
+          };
+          renderFriendFightRoom();
+        } else if (msg.type === 'fight_begin_sync') {
+          const isHost = (d.host || '').toLowerCase() === String(currentUser || '').toLowerCase();
+          switchTab('battle');
+          if (isHost) {
+            const opp = {
+              username: d.guest,
+              lvl: 1,
+              team: d.guestTeam && d.guestTeam.length ? d.guestTeam : [{ id: 'fox', lvl: 1 }]
+            };
+            startBattle(opp, null, { isFriendCoopFight: true, host: d.host, guest: d.guest });
+          } else {
+            const opp = {
+              username: d.host,
+              lvl: 1,
+              team: d.hostTeam && d.hostTeam.length ? d.hostTeam : [{ id: 'fox', lvl: 1 }]
+            };
+            startBattle(opp, null, { isFriendCoopFight: true, host: d.host, guest: d.guest, viewOnlyResult: true });
+          }
+        } else if (msg.type === 'admin_delete_ok') {
+          toast('🗑️ ' + (d.msg || 'Account deleted'));
           renderMultiplayer();
+        } else if (msg.type === 'account_deleted') {
+          state = null;
+          currentUser = null;
+          currentPassword = '';
+          openLoginScreen();
+          setLoginError(d.msg || 'Your account was removed by VIP admin.');
         } else if (msg.type === 'gift_result') {
           const statusEl = document.getElementById('gift-status-msg');
           if (statusEl) {
@@ -759,7 +878,11 @@
           if (d.state) state = d.state;
           renderAll();
         } else if (msg.type === 'saved_ok') {
-          if (d.state) state = d.state;
+          if (d.state) {
+            state = d.state;
+            state.team = normalizeSlots(state.team);
+            state.teamWeapons = normalizeSlots(state.teamWeapons);
+          }
           document.getElementById('save-status').textContent = 'Cloud Synced ✓';
         } else if (msg.type === 'error') {
           const errMsg = d.msg || 'Server error';
@@ -801,18 +924,6 @@
       }
     }
 
-    function joinAsGuest() {
-      const g = 'Player_' + Math.floor(1000 + Math.random() * 9000);
-      const guestPass = 'guest_' + Math.floor(100000 + Math.random() * 900000);
-      setLoginError('');
-      currentPassword = guestPass;
-      if (ws && ws.readyState === 1) {
-        sendServer('login', { username: g, password: guestPass });
-      } else {
-        setLoginError('Connecting to server, please wait a moment...');
-      }
-    }
-
     function openLoginScreen() {
       if (autoHuntTimer) { clearInterval(autoHuntTimer); autoHuntTimer = null; }
       const uInp = document.getElementById('username-input');
@@ -825,6 +936,8 @@
 
     function syncToCloud() {
       if (!currentUser || !state) return;
+      state.team = normalizeSlots(state.team);
+      state.teamWeapons = normalizeSlots(state.teamWeapons);
       document.getElementById('save-status').textContent = 'Syncing...';
       sendServer('sync_state', { username: currentUser, state });
     }
@@ -876,6 +989,9 @@
 
     function renderAll() {
       if (!state) return;
+      state.team = normalizeSlots(state.team);
+      state.teamWeapons = normalizeSlots(state.teamWeapons);
+
       const vip = isVip();
       document.getElementById('hud-cowoncy').textContent = vip ? '∞ (999M+)' : Math.floor(state.cowoncy).toLocaleString();
       document.getElementById('hud-essence').textContent = vip ? '∞ (999M+)' : Math.floor(state.essence).toLocaleString();
@@ -1059,6 +1175,79 @@
       startBattle(null, getActiveCustomMob());
     }
 
+    function sendFriendFightInvite(targetUsername) {
+      sendServer('fight_invite', { target: targetUsername });
+      fightRoomState = {
+        role: 'host',
+        host: currentUser,
+        guest: targetUsername,
+        guestReady: false,
+        guestTeam: []
+      };
+      switchTab('battle');
+      renderFriendFightRoom();
+      toast('⚔️ Fight request sent to ' + targetUsername + '! Wait for Ready.');
+    }
+
+    function setGuestReady(readyVal) {
+      if (!fightRoomState || fightRoomState.role !== 'guest') return;
+      fightRoomState.guestReady = Boolean(readyVal);
+      sendServer('fight_set_ready', { host: fightRoomState.host, ready: fightRoomState.guestReady });
+      renderFriendFightRoom();
+    }
+
+    function hostStartFriendFight() {
+      if (!fightRoomState || fightRoomState.role !== 'host') return;
+      if (!fightRoomState.guestReady) return toast('Friend abhi Ready nahi hua hai!');
+      sendServer('fight_host_start', { guest: fightRoomState.guest });
+    }
+
+    function renderFriendFightRoom() {
+      const box = document.getElementById('friend-fight-lobby');
+      const txt = document.getElementById('ffl-status-text');
+      const acts = document.getElementById('ffl-actions');
+      if (!box || !txt || !acts) return;
+
+      if (!fightRoomState) {
+        box.style.display = 'none';
+        return;
+      }
+
+      box.style.display = 'block';
+      const readyBadge = fightRoomState.guestReady
+        ? `<span style="color:#4ade80;">✅ ${fightRoomState.guest} is READY!</span>`
+        : `<span style="color:#fbbf24;">⏳ Waiting for ${fightRoomState.guest} to click Ready...</span>`;
+
+      txt.innerHTML = `Host: <strong>${fightRoomState.host}</strong> vs Friend: <strong>${fightRoomState.guest}</strong> •${readyBadge}`;
+
+      if (fightRoomState.role === 'guest') {
+        acts.innerHTML = `
+          <button type="button" class="btn-sm ${fightRoomState.guestReady ? 'btn-unfriend' : 'btn-friend'}" onclick="setGuestReady(${!fightRoomState.guestReady})">
+            ${fightRoomState.guestReady ? '✓ Ready (Click to Unready)' : '🙋 I Am Ready'}
+          </button>
+        `;
+      } else {
+        acts.innerHTML = `
+          <button type="button" class="btn-sm btn-fight" ${fightRoomState.guestReady ? '' : 'disabled'} style="opacity:${fightRoomState.guestReady ? 1 : 0.45};" onclick="hostStartFriendFight()">
+            🚀 Start Battle (Host)
+          </button>
+        `;
+      }
+    }
+
+    function rematchLast() {
+      if (!lastBattleContext) return toast('No previous battle to rematch!');
+      if (lastBattleContext.mode === 'custom_mob') {
+        startBattle(null, lastBattleContext.mob);
+      } else if (lastBattleContext.mode === 'player') {
+        const fresh = lobbyPlayers.find(p => p.username.toLowerCase() === lastBattleContext.player.username.toLowerCase()) || lastBattleContext.player;
+        startBattle(fresh, null);
+      } else {
+        selectedDiff = lastBattleContext.diff || selectedDiff;
+        startBattle(null, null);
+      }
+    }
+
     function setDiff(d) {
       selectedDiff = d;
       document.querySelectorAll('.diff-card').forEach(c => c.classList.remove('selected'));
@@ -1068,11 +1257,19 @@
     function renderBattle() {
       document.getElementById('battle-wins').textContent = state.wins;
       document.getElementById('battle-streak').textContent = state.streak;
+      renderFriendFightRoom();
 
       const cm = getActiveCustomMob();
       const cmInfo = document.getElementById('arena-custom-mob-info');
       if (cmInfo) {
-        cmInfo.textContent = `${cm.emoji} ${cm.name} (${cm.rarity} • ❤️ ${cm.hp} HP | ⚔️ ${cm.str} STR | ✨ ${cm.mag} MAG • +${cm.cow} 🪙)`;
+        cmInfo.textContent = `${cm.emoji} ${cm.name} (${cm.rarity} • ❤️ ${cm.hp} HP \vert{} ⚔️ ${cm.str} STR | ✨ ${cm.mag} MAG • +${cm.cow} 🪙)`;
+      }
+
+      const rBar = document.getElementById('rematch-bar');
+      const rLabel = document.getElementById('rematch-label');
+      if (rBar && rLabel && lastBattleContext) {
+        rBar.style.display = 'flex';
+        rLabel.textContent = 'Last Battle: ' + lastBattleContext.label;
       }
 
       document.getElementById('arena-player-title').textContent = '🔵 ' + (currentUser || 'YOUR').toUpperCase() + ' SQUAD';
@@ -1083,7 +1280,7 @@
         return `
           <div style="margin-bottom:10px;">
             <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;">
-              <span>${p.emoji} ${p.name} (Lvl ${p.lvl})</span>
+              <span>${p.emoji} ${p.name} (Lvl${p.lvl})</span>
               <span id="php-txt-${i}" class="green">${p.hp}/${p.hp} HP</span>
             </div>
             <div class="hp-bar"><div id="php-bar-${i}" class="hp-fill" style="width:100%;"></div></div>
@@ -1092,7 +1289,7 @@
       }).join('');
     }
 
-    function startBattle(realPlayerOpponent = null, customMobTarget = null) {
+    function startBattle(realPlayerOpponent = null, customMobTarget = null, coopOpts = null) {
       if (isBattling) return toast('Battle already in progress!');
       const squad = state.team
         .map((id, i) => {
@@ -1114,6 +1311,7 @@
 
       if (customMobTarget) {
         enemyLabel = `Custom Mob: ${customMobTarget.name}`;
+        lastBattleContext = { mode: 'custom_mob', mob: customMobTarget, label: enemyLabel };
         cfg = { cow: customMobTarget.cow || 300, xp: customMobTarget.xp || 75 };
         enemies = [
           {
@@ -1127,6 +1325,7 @@
         ];
       } else if (realPlayerOpponent) {
         enemyLabel = realPlayerOpponent.username;
+        lastBattleContext = { mode: 'player', player: realPlayerOpponent, label: 'Player ' + enemyLabel };
         cfg = { cow: Math.max(120, (realPlayerOpponent.lvl || 1) * 95), xp: Math.max(35, (realPlayerOpponent.lvl || 1) * 20) };
         const rawTeam = Array.isArray(realPlayerOpponent.team) && realPlayerOpponent.team.length
           ? realPlayerOpponent.team.slice(0, 3)
@@ -1145,6 +1344,7 @@
         };
         cfg = cfgs[selectedDiff] || cfgs.easy;
         enemyLabel = cfg.label;
+        lastBattleContext = { mode: 'tier', diff: selectedDiff, label: enemyLabel };
         enemies = [0,1,2].map(() => {
           const pickId = cfg.pool[Math.floor(Math.random() * cfg.pool.length)];
           const base = ANIMALS.find(a => a.id === pickId) || ANIMALS[0];
@@ -1153,11 +1353,18 @@
         });
       }
 
+      const rBar = document.getElementById('rematch-bar');
+      const rLabel = document.getElementById('rematch-label');
+      if (rBar && rLabel && lastBattleContext) {
+        rBar.style.display = 'flex';
+        rLabel.textContent = 'Last Battle: ' + lastBattleContext.label;
+      }
+
       document.getElementById('arena-enemy-title').textContent = '🔴 ' + enemyLabel.toUpperCase();
       document.getElementById('arena-enemy-list').innerHTML = enemies.map((e, i) => `
         <div style="margin-bottom:10px;">
           <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;">
-            <span>${e.emoji} ${e.name}</span>
+            <span>${e.emoji}${e.name}</span>
             <span id="ehp-txt-${i}" style="color:#fb7185;">${e.curHp}/${e.maxHp} HP</span>
           </div>
           <div class="hp-bar"><div id="ehp-bar-${i}" class="hp-fill" style="width:100%;background:#f43f5e;"></div></div>
@@ -1188,7 +1395,16 @@
           clearInterval(timer);
           const won = squad.some(p => p.curHp > 0) && (!enemies.some(e => e.curHp > 0) || squad.reduce((s, x) => s + x.curHp, 0) >= enemies.reduce((s, x) => s + x.curHp, 0));
 
-          if (realPlayerOpponent) {
+          if (coopOpts && coopOpts.isFriendCoopFight) {
+            const winnerName = won ? currentUser : realPlayerOpponent.username;
+            showWonByAnimation(winnerName, `${coopOpts.host} vs${coopOpts.guest}`);
+            if (!coopOpts.viewOnlyResult) {
+              sendServer('fight_player', { target: realPlayerOpponent.username, won });
+            }
+            appendLog(`<div style="color:#facc15;font-weight:800;">🏆 WON BY ${winnerName}!</div>`);
+          } else if (realPlayerOpponent) {
+            const winnerName = won ? currentUser : realPlayerOpponent.username;
+            showWonByAnimation(winnerName, `Battle vs ${realPlayerOpponent.username}`);
             sendServer('fight_player', { target: realPlayerOpponent.username, won });
             if (won) {
               appendLog(`<div style="color:#4ade80;font-weight:800;">🏆 VICTORY against ${realPlayerOpponent.username}!</div>`);
@@ -1216,14 +1432,21 @@
                 }
               }
             });
+            showWonByAnimation(currentUser, `+${wonCow.toLocaleString()} 🪙 & +${pxp} Pet XP`);
             appendLog(`<div style="color:#4ade80;font-weight:800;">🏆 VICTORY! +${wonCow.toLocaleString()} 🪙 & +${pxp} Pet XP!</div>`);
             toast('🏆 Victory! +' + wonCow.toLocaleString() + ' 🪙');
             syncToCloud();
           } else {
             state.streak = 0;
+            showWonByAnimation(enemyLabel, 'Better luck next time!');
             appendLog(`<div style="color:#f43f5e;font-weight:800;">💀 DEFEAT! Customize your pets in Team & Gear.</div>`);
             toast('💀 Defeated!');
             syncToCloud();
+          }
+
+          if (fightRoomState) {
+            fightRoomState.guestReady = false;
+            renderFriendFightRoom();
           }
 
           isBattling = false;
@@ -1244,7 +1467,7 @@
           if (p.weapon && p.weapon.id === 'vampfang') p.curHp = Math.min(p.maxHp, p.curHp + Math.round(dmg * 0.2));
           if (p.weapon && p.weapon.id === 'celestorb') squad.forEach(a => { if (a.curHp > 0) a.curHp = Math.min(a.maxHp, a.curHp + 18); });
           setHpUi('ehp-', t.i, t.e.curHp, t.e.maxHp);
-          appendLog(`<span style="color:#4ade80;">${p.emoji} ${p.name}</span> hit ${t.e.name} for <strong>${dmg}</strong>`);
+          appendLog(`<span style="color:#4ade80;">${p.emoji}${p.name}</span> hit ${t.e.name} for <strong>${dmg}</strong>`);
         }
 
         for (const e of enemies) {
@@ -1255,9 +1478,142 @@
           const dmg = Math.max(4, Math.round(Math.max(e.str, e.mag) * (0.85 + Math.random() * 0.3)));
           t.curHp = Math.max(0, t.curHp - dmg);
           setHpUi('php-', t.slot, t.curHp, t.maxHp);
-          appendLog(`<span style="color:#fb7185;">${e.emoji} ${e.name}</span> hit ${t.name} for <strong>${dmg}</strong>`);
+          appendLog(`<span style="color:#fb7185;">${e.emoji} ${e.name}</span> hit${t.name} for <strong>${dmg}</strong>`); } }, 400); }  function appendChatMessage(d) { const box = document.getElementById('chat-messages'); if (!box) return; if (box.textContent.includes('No messages yet')) box.innerHTML = ''; const scope = d.to && d.to.toLowerCase() !== 'all' ? ` → ${d.to}` : ' (All)';
+      const row = document.createElement('div');
+      row.className = 'chat-msg';
+      row.innerHTML = `<strong style="color:#93c5fd;">${d.from}</strong><span style="color:#a5b4fc;font-size:10px;">${scope}</span>: <span>${d.text}</span> <span style="float:right;color:#6b7280;font-size:10px;">${d.time || ''}</span>`;
+      box.appendChild(row);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function sendChatMessage() {
+      const inp = document.getElementById('chat-input');
+      const sel = document.getElementById('chat-target-select');
+      const text = (inp && inp.value || '').trim();
+      if (!text) return;
+      const toUser = sel ? sel.value : 'All';
+      sendServer('send_chat', { toUser, text });
+      inp.value = '';
+    }
+
+    function quickChatWith(username) {
+      switchTab('multiplayer');
+      const sel = document.getElementById('chat-target-select');
+      if (sel) {
+        const exists = [...sel.options].some(o => o.value.toLowerCase() === username.toLowerCase());
+        if (exists) sel.value = username;
+      }
+      const inp = document.getElementById('chat-input');
+      if (inp) inp.focus();
+    }
+
+    async function ensureLocalMic() {
+      if (localStream) return localStream;
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        toast('Microphone API not supported in this browser.');
+        return null;
+      }
+      localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      return localStream;
+    }
+
+    function createPeerConnection(remoteUser) {
+      if (peerConn) { peerConn.close(); peerConn = null; }
+      const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+      pc.onicecandidate = ev => {
+        if (ev.candidate) {
+          sendServer('voice_signal', { target: remoteUser, signal: { type: 'candidate', candidate: ev.candidate } });
         }
-      }, 400);
+      };
+      pc.ontrack = ev => {
+        const audioEl = document.getElementById('remote-audio');
+        if (audioEl && ev.streams && ev.streams[0]) audioEl.srcObject = ev.streams[0];
+      };
+      peerConn = pc;
+      return pc;
+    }
+
+    async function startVoiceCall(directTarget = '') {
+      const sel = document.getElementById('voice-target-select');
+      const target = directTarget || (sel ? sel.value : '');
+      if (!target) return toast('Please choose a player to call!');
+      try {
+        const stream = await ensureLocalMic();
+        if (!stream) return;
+        voicePeerName = target;
+        const pc = createPeerConnection(target);
+        stream.getTracks().forEach(t => pc.addTrack(t, stream));
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+        sendServer('voice_signal', { target, signal: { type: 'offer', sdp: offer } });
+        document.getElementById('voice-status').textContent = 'Calling ' + target + '...';
+        document.getElementById('btn-hangup-call').style.display = 'inline-block';
+      } catch (err) {
+        toast('Could not start voice call: ' + err.message);
+      }
+    }
+
+    async function answerVoiceCall() {
+      if (!pendingVoiceOffer) return;
+      try {
+        const stream = await ensureLocalMic();
+        if (!stream) return;
+        const fromUser = pendingVoiceOffer.from;
+        voicePeerName = fromUser;
+        const pc = createPeerConnection(fromUser);
+        stream.getTracks().forEach(t => pc.addTrack(t, stream));
+        await pc.setRemoteDescription(new RTCSessionDescription(pendingVoiceOffer.sdp));
+        const answer = await pc.createAnswer();
+        await pc.setLocalDescription(answer);
+        sendServer('voice_signal', { target: fromUser, signal: { type: 'answer', sdp: answer } });
+        pendingVoiceOffer = null;
+        document.getElementById('btn-answer-call').style.display = 'none';
+        document.getElementById('btn-hangup-call').style.display = 'inline-block';
+        document.getElementById('voice-status').textContent = 'In Call with ' + fromUser;
+      } catch (err) {
+        toast('Answer failed: ' + err.message);
+      }
+    }
+
+    function hangupVoiceCall() {
+      if (voicePeerName) {
+        sendServer('voice_signal', { target: voicePeerName, signal: { type: 'hangup' } });
+      }
+      if (peerConn) { peerConn.close(); peerConn = null; }
+      if (localStream) {
+        localStream.getTracks().forEach(t => t.stop());
+        localStream = null;
+      }
+      voicePeerName = '';
+      pendingVoiceOffer = null;
+      document.getElementById('btn-answer-call').style.display = 'none';
+      document.getElementById('btn-hangup-call').style.display = 'none';
+      document.getElementById('voice-status').textContent = 'Idle';
+      toast('📴 Voice call ended');
+    }
+
+    async function handleVoiceSignal(d) {
+      const sig = d.signal || {};
+      if (sig.type === 'offer') {
+        pendingVoiceOffer = { from: d.from, sdp: sig.sdp };
+        voicePeerName = d.from;
+        document.getElementById('voice-status').textContent = 'Incoming call from ' + d.from;
+        document.getElementById('btn-answer-call').style.display = 'inline-block';
+        document.getElementById('btn-hangup-call').style.display = 'inline-block';
+        showAlertBanner('📞 Incoming Voice Call from ' + d.from + '! Open Real Players & Friends to answer.');
+      } else if (sig.type === 'answer' && peerConn) {
+        await peerConn.setRemoteDescription(new RTCSessionDescription(sig.sdp));
+        document.getElementById('voice-status').textContent = 'Connected with ' + d.from;
+      } else if (sig.type === 'candidate' && peerConn) {
+        try { await peerConn.addIceCandidate(new RTCIceCandidate(sig.candidate)); } catch (e) {}
+      } else if (sig.type === 'hangup') {
+        if (peerConn) { peerConn.close(); peerConn = null; }
+        pendingVoiceOffer = null;
+        document.getElementById('btn-answer-call').style.display = 'none';
+        document.getElementById('btn-hangup-call').style.display = 'none';
+        document.getElementById('voice-status').textContent = 'Idle';
+        toast('Call ended by ' + d.from);
+      }
     }
 
     function updateGiftInputOptions() {
@@ -1318,51 +1674,149 @@
       sendServer('send_gift', { toUser, giftType, value: val });
     }
 
-    function toggleFriend(username) {
-      sendServer('toggle_friend', { target: username });
+    function sendFriendRequest(username) {
+      sendServer('send_friend_request', { target: username });
     }
 
-    function fightRealPlayer(username) {
-      const opp = lobbyPlayers.find(p => p.username.toLowerCase() === username.toLowerCase());
-      if (!opp) return toast('Player not found.');
-      switchTab('battle');
-      startBattle(opp);
+    function respondFriendRequest(username, accept) {
+      sendServer('respond_friend_request', { target: username, accept });
+    }
+
+    function removeFriend(username) {
+      sendServer('remove_friend', { target: username });
+    }
+
+    function deletePlayerAccount(username) {
+      if (!isVip()) return;
+      const ok = confirm(`Kya aap pakka "${username}" ka account permanently delete karna chahte hain?`);
+      if (!ok) return;
+      sendServer('delete_player_account', { target: username });
+    }
+
+    function renderLeaderboard() {
+      const lbEl = document.getElementById('leaderboard-box');
+      if (!lbEl) return;
+
+      const sorted = [...lobbyPlayers].sort((a, b) => {
+        if ((b.wins || 0) !== (a.wins || 0)) return (b.wins || 0) - (a.wins || 0);
+        return (b.lvl || 1) - (a.lvl || 1);
+      });
+
+      if (!sorted.length) {
+        lbEl.innerHTML = `<div style="font-size:12px;color:#6b7280;">No players on leaderboard yet.</div>`;
+        return;
+      }
+
+      const medals = ['🥇', '🥈', '🥉'];
+      lbEl.innerHTML = sorted.slice(0, 10).map((p, idx) => {
+        const rankBadge = medals[idx] || `#${idx + 1}`;
+        const vipTag = p.isVip ? `<span class="vip-badge">👑 VIP</span>` : '';
+        const cowText = p.isVip ? '∞ 🪙' : `${Math.floor(p.cowoncy || 0).toLocaleString()} 🪙`;
+        return `
+          <div class="lb-row">
+            <div>
+              <strong style="color:#fff;">${rankBadge} ${p.username}</strong>${vipTag}
+              <span style="font-size:11px;color:#a5b4fc;margin-left:6px;">Lvl ${p.lvl || 1}</span>
+            </div>
+            <div style="display:flex;gap:12px;align-items:center;font-size:12px;">
+              <span style="color:#4ade80;font-weight:700;">⚔️ ${p.wins || 0} Wins</span>
+              <span class="gold" style="font-weight:700;">${cowText}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
     }
 
     function renderMultiplayer() {
+      renderLeaderboard();
       updateGiftInputOptions();
+
+      const amVip = isVip();
       const friendSet = new Set((state && Array.isArray(state.friends)) ? state.friends : []);
+      const reqInList = (state && Array.isArray(state.friendRequestsIn)) ? state.friendRequestsIn : [];
+      const reqOutSet = new Set((state && Array.isArray(state.friendRequestsOut)) ? state.friendRequestsOut : []);
       const others = lobbyPlayers.filter(p => !p.isSelf);
       const friends = others.filter(p => friendSet.has(p.username.toLowerCase()));
       const nonFriends = others.filter(p => !friendSet.has(p.username.toLowerCase()));
 
       document.getElementById('mp-friend-count').textContent = friends.length;
-      document.getElementById('mp-total-count').textContent = others.length;
+      document.getElementById('mp-req-count').textContent = reqInList.length;
+
+      const chatSel = document.getElementById('chat-target-select');
+      if (chatSel) {
+        const prevVal = chatSel.value || 'All';
+        chatSel.innerHTML = `<option value="All">🌐 All Players</option>` + others.map(p =>
+          `<option value="${p.username.replace(/"/g, '&quot;')}">${p.username}</option>`
+        ).join('');
+        if ([...chatSel.options].some(o => o.value === prevVal)) chatSel.value = prevVal;
+      }
+
+      const voiceSel = document.getElementById('voice-target-select');
+      if (voiceSel) {
+        const prevV = voiceSel.value || '';
+        voiceSel.innerHTML = `<option value="">Select online player...</option>` + others.map(p =>
+          `<option value="${p.username.replace(/"/g, '&quot;')}">${p.username} (${p.online ? 'Online' : 'Offline'})</option>`
+        ).join('');
+        if ([...voiceSel.options].some(o => o.value === prevV)) voiceSel.value = prevV;
+      }
+
+      const reqBox = document.getElementById('friend-requests-box');
+      if (reqBox) {
+        reqBox.innerHTML = reqInList.length
+          ? `<div style="background:#181a24;border:1px solid #22c55e66;border-radius:12px;padding:12px;">
+              <div style="font-size:12px;font-weight:800;color:#4ade80;margin-bottom:8px;">📩 Incoming Friend Requests</div>
+              ${reqInList.map(rKey => {
+                const found = lobbyPlayers.find(x => x.username.toLowerCase() === rKey);
+                const rName = found ? found.username : rKey;
+                const safeR = rName.replace(/'/g, "\\'");
+                return `
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
+                    <span style="font-size:13px;font-weight:700;">👤 ${rName}</span>
+                    <div style="display:flex;gap:6px;">
+                      <button type="button" class="btn-sm btn-friend" onclick="respondFriendRequest('${safeR}', true)">✓ Accept</button>
+                      <button type="button" class="btn-sm btn-unfriend" onclick="respondFriendRequest('${safeR}', false)">✕ Decline</button>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>`
+          : '';
+      }
 
       const cardHtml = (p, isFriend) => {
         const pets = (p.team || []).slice(0, 3).map(s => {
           const a = ANIMALS.find(x => x.id === s.id) || ANIMALS[0];
-          return `${a.emoji} Lvl ${s.lvl || 1}`;
+          return `${a.emoji} Lvl${s.lvl || 1}`;
         }).join(' • ');
         const safeName = p.username.replace(/'/g, "\\'");
         const vipTag = p.isVip ? `<span class="vip-badge">👑 VIP</span>` : '';
+        const pendingOut = reqOutSet.has(p.username.toLowerCase());
+        const deleteBtn = (amVip && !p.isVip)
+          ? `<button type="button" class="btn-sm btn-danger" onclick="deletePlayerAccount('${safeName}')">🗑️ Delete</button>`
+          : '';
+
+        const friendActionBtn = isFriend
+          ? `<button type="button" class="btn-sm btn-unfriend" onclick="removeFriend('${safeName}')">Remove Friend</button>`
+          : pendingOut
+            ? `<button type="button" class="btn-sm btn-unfriend" disabled>⏳ Requested</button>`
+            : `<button type="button" class="btn-sm btn-friend" onclick="sendFriendRequest('${safeName}')">+ Friend Request</button>`;
 
         return `
           <div class="player-card">
             <div>
               <div style="font-weight:800;font-size:14px;color:#fff;">
                 <span class="${p.online ? 'dot-online' : 'dot-offline'}"></span>
-                ${p.username} ${vipTag}
+                ${p.username}${vipTag}
                 <span style="font-size:11px;color:#a5b4fc;font-weight:700;">Lvl ${p.lvl || 1}</span>
               </div>
-              <div style="font-size:11px;color:#b5bac1;margin-top:3px;">Team: ${pets || '🦊 Lvl 1'} • ${p.online ? 'Online' : 'Offline (Saved Team)'}</div>
+              <div style="font-size:11px;color:#b5bac1;margin-top:3px;">Team: ${pets \vert{}\vert{} '🦊 Lvl 1'} • ${p.online ? 'Online' : 'Offline (Saved Team)'}</div>
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              <button type="button" class="btn-sm btn-fight" onclick="fightRealPlayer('${safeName}')">⚔️ Fight</button>
+              <button type="button" class="btn-sm btn-fight" onclick="sendFriendFightInvite('${safeName}')">⚔️ Fight Request</button>
+              <button type="button" class="btn-sm btn-chat" onclick="quickChatWith('${safeName}')">💬 Chat</button>
+              <button type="button" class="btn-sm btn-call" onclick="startVoiceCall('${safeName}')">📞 Call</button>
               <button type="button" class="btn-sm btn-gift" onclick="quickSelectGiftRecipient('${safeName}')">🎁 Gift</button>
-              <button type="button" class="btn-sm ${isFriend ? 'btn-unfriend' : 'btn-friend'}" onclick="toggleFriend('${safeName}')">
-                ${isFriend ? 'Remove Friend' : '+ Add Friend'}
-              </button>
+              ${friendActionBtn}${deleteBtn}
             </div>
           </div>
         `;
@@ -1370,7 +1824,7 @@
 
       document.getElementById('friends-list-box').innerHTML = friends.length
         ? friends.map(p => cardHtml(p, true)).join('')
-        : `<div style="font-size:12px;color:#6b7280;padding:12px;background:#18191c;border-radius:10px;">No friends added yet.</div>`;
+        : `<div style="font-size:12px;color:#6b7280;padding:12px;background:#18191c;border-radius:10px;">No friends yet. Send a friend request!</div>`;
 
       document.getElementById('non-friends-list-box').innerHTML = nonFriends.length
         ? nonFriends.map(p => cardHtml(p, false)).join('')
@@ -1378,8 +1832,11 @@
     }
 
     function setSlotPet(slotIdx, petId) {
-      if (slotIdx < 0 || slotIdx > 2) return;
-      state.team[slotIdx] = petId || null;
+      if (slotIdx < 0 || slotIdx > 2 || !state) return;
+      const nextTeam = normalizeSlots(state.team);
+      const cleanId = typeof petId === 'string' && petId.trim() ? petId.trim() : null;
+      nextTeam[slotIdx] = cleanId;
+      state.team = nextTeam;
       toast('🛡️ Slot #' + (slotIdx + 1) + ' updated!');
       syncToCloud();
       renderAll();
@@ -1394,7 +1851,7 @@
           const base = ANIMALS.find(a => a.id === pid);
           if (!base) return '';
           const z = state.zoo[pid];
-          return `<option value="${pid}" ${id === pid ? 'selected' : ''}>${base.emoji} ${base.name} (Lvl ${z ? z.lvl : 1})</option>`;
+          return `<option value="${pid}" ${id === pid ? 'selected' : ''}>${base.emoji} ${base.name} (Lvl${z ? z.lvl : 1})</option>`;
         }).join('');
 
         if (!id) {
@@ -1411,271 +1868,4 @@
         return `
           <div style="background:#1b1c20;border:2px solid #5865f2;border-radius:14px;padding:16px;">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-              <span style="font-size:11px;color:#949ba4;font-weight:700;">SLOT #${i+1}</span>
-              <button type="button" class="btn-sm btn-unfriend" onclick="setSlotPet(${i}, null)">✕ Clear</button>
-            </div>
-            <select class="field-select" style="margin-bottom:10px;" onchange="setSlotPet(${i}, this.value)">${petOptions}</select>
-            <div style="display:flex;align-items:center;gap:10px;margin:8px 0;">
-              <span style="font-size:34px;">${p.emoji}</span>
-              <div>
-                <div style="font-weight:800;font-size:15px;">${p.name}</div>
-                <div style="font-size:12px;color:#a5b4fc;">Level ${p.lvl} • ${p.rarity}</div>
-              </div>
-            </div>
-            <div style="font-size:12px;background:#141518;padding:8px;border-radius:8px;margin-bottom:8px;">
-              ❤️ ${p.hp} HP &nbsp;|&nbsp; ⚔️ ${p.str} STR &nbsp;|&nbsp; ✨ ${p.mag} MAG
-            </div>
-            <div style="font-size:11px;color:#4ade80;margin-bottom:10px;">
-              🗡️ Weapon: ${p.weapon ? p.weapon.emoji + ' ' + p.weapon.name : 'None'}
-            </div>
-            <button type="button" class="btn btn-primary" style="padding:9px;font-size:12px;margin:0;" onclick="trainPet('${id}')">
-              ⬆️ Train Level (${cost.toLocaleString()} 🪙)
-            </button>
-          </div>
-        `;
-      }).join('');
-
-      const activeMob = getActiveCustomMob();
-      document.getElementById('custom-mob-selector-grid').innerHTML = CUSTOM_MOBS.map(m => {
-        const isSel = m.id === activeMob.id;
-        return `
-          <div style="background:#1b1c20;border:2px solid ${isSel ? '#23a55a' : '#383a40'};border-radius:14px;padding:14px;">
-            <div style="display:flex;justify-content:space-between;align-items:center;">
-              <span style="font-size:28px;">${m.emoji}</span>
-              <span style="font-size:11px;font-weight:800;color:${isSel ? '#4ade80' : '#a5b4fc'};">${isSel ? '✓ SELECTED' : m.rarity}</span>
-            </div>
-            <div style="font-weight:800;font-size:14px;margin-top:6px;">${m.name}</div>
-            <div style="font-size:11px;color:#b5bac1;margin:6px 0 10px;">
-              ❤️ ${m.hp} HP | ⚔️ ${m.str} STR | ✨ ${m.mag} MAG<br>
-              Reward: <span class="gold">+${m.cow} 🪙</span> • +${m.xp} XP
-            </div>
-            <div style="display:flex;gap:6px;">
-              <button type="button" class="btn-sm ${isSel ? 'btn-unfriend' : 'btn-friend'}" style="flex:1;" onclick="selectCustomMob('${m.id}')">
-                ${isSel ? 'Selected' : 'Select Mob'}
-              </button>
-              <button type="button" class="btn-sm btn-fight" onclick="selectCustomMob('${m.id}');switchTab('battle');startCustomMobBattle();">
-                ⚔️ Fight
-              </button>
-            </div>
-          </div>
-        `;
-      }).join('');
-
-      document.getElementById('weapons-grid').innerHTML = WEAPONS.map(w => {
-        const owned = state.ownedWeapons.includes(w.id);
-        return `
-          <div style="background:#1b1c20;border:1px solid ${owned ? '#5865f2' : '#313338'};border-radius:12px;padding:14px;opacity:${owned ? 1 : 0.5};">
-            <div style="font-size:26px;">${w.emoji} <strong style="font-size:14px;">${w.name}</strong></div>
-            <div style="font-size:11px;color:#949ba4;margin:4px 0;">+${w.hp} HP | +${w.str} STR | +${w.mag} MAG</div>
-            <div style="font-size:11px;color:#a5b4fc;margin-bottom:10px;">✨ ${w.desc}</div>
-            ${owned ? `
-              <div style="display:flex;gap:6px;">
-                ${[0,1,2].map(s => `<button type="button" class="chip ${state.teamWeapons[s]===w.id ? 'active' : ''}" onclick="equipWep('${w.id}', ${s})">Slot ${s+1}</button>`).join('')}
-              </div>
-            ` : `<div style="font-size:11px;color:#6b7280;">🔒 Open Weapon Crates in Shop</div>`}
-          </div>
-        `;
-      }).join('');
-    }
-
-    function trainPet(id) {
-      const z = state.zoo[id];
-      if (!z) return;
-      const cost = z.lvl * 60;
-      if (!isVip() && state.cowoncy < cost) return toast('Need ' + cost.toLocaleString() + ' 🪙!');
-      if (!isVip()) state.cowoncy -= cost;
-      z.lvl++;
-      toast('⬆️ Leveled up to Lvl ' + z.lvl + '!');
-      syncToCloud(); renderAll();
-    }
-
-    function equipWep(wId, slot) {
-      if (!state.team[slot]) return toast('Assign a pet to Slot #' + (slot + 1) + ' first!');
-      state.teamWeapons = state.teamWeapons.map(x => x === wId ? null : x);
-      state.teamWeapons[slot] = wId;
-      syncToCloud(); renderAll();
-    }
-
-    function buyCrate(type, cost) {
-      if (!isVip() && state.cowoncy < cost) return toast('Not enough Cowoncy!');
-      if (!isVip()) state.cowoncy -= cost;
-      if (type === 'common') {
-        const pool = ANIMALS.filter(a => ['Rare','Epic','Mythical'].includes(a.rarity));
-        const p = pool[Math.floor(Math.random() * pool.length)];
-        state.zoo[p.id] = state.zoo[p.id] ? { ...state.zoo[p.id], count: state.zoo[p.id].count + 1 } : { count: 1, lvl: 1, xp: 0 };
-        if (!isVip()) state.essence += 15;
-        toast('📦 Found ' + p.emoji + ' ' + p.name + ' (' + p.rarity + ') + 15 🔮!');
-      } else if (type === 'weapon') {
-        const unowned = WEAPONS.filter(w => !state.ownedWeapons.includes(w.id));
-        const pool = unowned.length ? unowned : WEAPONS;
-        const w = pool[Math.floor(Math.random() * pool.length)];
-        if (!state.ownedWeapons.includes(w.id)) {
-          state.ownedWeapons.push(w.id);
-          toast('🧰 Unlocked Weapon: ' + w.emoji + ' ' + w.name + '!');
-        } else if (!isVip()) {
-          state.essence += 50;
-          toast('🧰 Duplicate weapon converted to +50 🔮!');
-        }
-      } else {
-        const pool = ANIMALS.filter(a => ['Mythical','Legendary','Fabled','Hidden'].includes(a.rarity));
-        const p = pool[Math.floor(Math.random() * pool.length)];
-        state.zoo[p.id] = state.zoo[p.id] ? { ...state.zoo[p.id], count: state.zoo[p.id].count + 1 } : { count: 1, lvl: 1, xp: 0 };
-        if (!isVip()) state.essence += 60;
-        toast('👑 Royal Chest: ' + p.emoji + ' ' + p.name + ' (' + p.rarity + ')!');
-      }
-      syncToCloud(); renderAll();
-    }
-
-    function renderShop() {
-      document.getElementById('upgrades-grid').innerHTML = UPGRADES.map(u => {
-        const lvl = state.upgrades[u.id] || 0;
-        const max = lvl >= u.max;
-        const cost = Math.round(u.cost * Math.pow(u.mult, lvl));
-        const icon = u.curr === 'cowoncy' ? '🪙' : '🔮';
-        return `
-          <div style="background:#1b1c20;border:1px solid #383a40;border-radius:12px;padding:14px;">
-            <div style="display:flex;justify-content:space-between;font-weight:800;font-size:14px;">
-              <span>${u.emoji} ${u.name}</span>
-              <span style="color:#a5b4fc;">Lvl ${lvl}/${u.max}</span>
-            </div>
-            <p style="font-size:12px;color:#949ba4;margin:6px 0 12px;">${u.desc}</p>
-            <button type="button" ${max ? 'disabled' : ''} class="btn btn-primary" style="padding:9px;font-size:12px;margin:0;" onclick="buyUpgrade('${u.id}')">
-              ${max ? '✓ MAXED' : 'Upgrade — ' + cost.toLocaleString() + ' ' + icon}
-            </button>
-          </div>
-        `;
-      }).join('');
-    }
-
-    function buyUpgrade(id) {
-      const u = UPGRADES.find(x => x.id === id);
-      const lvl = state.upgrades[id] || 0;
-      if (lvl >= u.max) return;
-      const cost = Math.round(u.cost * Math.pow(u.mult, lvl));
-      if (!isVip()) {
-        if (u.curr === 'cowoncy') {
-          if (state.cowoncy < cost) return toast('Need ' + cost.toLocaleString() + ' 🪙!');
-          state.cowoncy -= cost;
-        } else {
-          if (state.essence < cost) return toast('Need ' + cost.toLocaleString() + ' 🔮!');
-          state.essence -= cost;
-        }
-      }
-      state.upgrades[id] = lvl + 1;
-      toast('⬆️ Upgraded ' + u.name + '!');
-      syncToCloud(); renderAll();
-    }
-
-    function doPray() {
-      state.prayLeft = 10;
-      toast('🙏 +0.50x Luck active for next 10 hunts!');
-      syncToCloud(); renderAll();
-    }
-
-    function doCookie() {
-      const xp = 25 + state.lvl * 5;
-      addXp(xp);
-      toast('🍪 Ate Magic Cookie! +' + xp + ' XP');
-      syncToCloud(); renderAll();
-    }
-
-    function renderCasino() {
-      const unlocked = Object.keys(state.zoo).filter(id => state.zoo[id] && state.zoo[id].count > 0).length;
-      document.getElementById('quests-list').innerHTML = QUESTS.map(q => {
-        const done = state.claimedQuests.includes(q.id);
-        const cur = q.key === 'hunts' ? state.hunts : q.key === 'wins' ? state.wins : unlocked;
-        const ready = cur >= q.target && !done;
-        return `
-          <div style="background:#1b1c20;border:1px solid #313338;border-radius:10px;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-            <div>
-              <strong style="font-size:13px;">${q.title}</strong> <span style="font-size:11px;color:#949ba4;">(${Math.min(cur, q.target)}/${q.target})</span>
-              <div style="font-size:11px;color:#949ba4;">${q.desc}</div>
-            </div>
-            ${done ? `<span class="green" style="font-size:12px;font-weight:700;">Claimed ✓</span>` :
-              ready ? `<button type="button" class="btn" style="background:#f59e0b;color:#000;padding:6px 12px;font-size:12px;" onclick="claimQuest('${q.id}')">Claim +${q.cow}🪙</button>` :
-              `<span style="font-size:11px;color:#6b7280;">+${q.cow} 🪙</span>`}
-          </div>
-        `;
-      }).join('');
-    }
-
-    function claimQuest(id) {
-      if (state.claimedQuests.includes(id)) return;
-      const q = QUESTS.find(x => x.id === id);
-      state.claimedQuests.push(id);
-      if (!isVip()) {
-        state.cowoncy += q.cow;
-        state.essence += q.ess;
-      }
-      toast('📜 Quest Reward Claimed! +' + q.cow + ' 🪙');
-      syncToCloud(); renderAll();
-    }
-
-    function setBet(game, val, el) {
-      const amt = val === 'all' ? Math.max(50, isVip() ? 5000 : state.cowoncy) : val;
-      bets[game] = amt;
-      el.parentElement.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
-      el.classList.add('active');
-      if (game === 'cf') document.getElementById('cf-result').innerHTML = 'Bet: <strong class="gold">' + amt.toLocaleString() + ' 🪙</strong>';
-      if (game === 'slot') document.getElementById('slot-msg').textContent = 'Bet: ' + amt.toLocaleString() + ' 🪙';
-    }
-
-    function playCoinflip(pick) {
-      const b = bets.cf;
-      if (!isVip() && state.cowoncy < b) return toast('Not enough Cowoncy!');
-      const res = Math.random() < 0.5 ? 'Heads' : 'Tails';
-      if (res === pick) {
-        if (!isVip()) state.cowoncy += b;
-        document.getElementById('cf-result').innerHTML = `<span class="green" style="font-weight:800;">🎉 ${res}! You WON +${b.toLocaleString()} 🪙!</span>`;
-      } else {
-        if (!isVip()) state.cowoncy -= b;
-        document.getElementById('cf-result').innerHTML = `<span style="color:#f43f5e;font-weight:800;">💀 ${res}! You lost ${b.toLocaleString()} 🪙</span>`;
-      }
-      syncToCloud(); renderAll();
-    }
-
-    function playSlots() {
-      const b = bets.slot;
-      if (!isVip() && state.cowoncy < b) return toast('Not enough Cowoncy!');
-      if (!isVip()) state.cowoncy -= b;
-
-      const reels = [document.getElementById('r1'), document.getElementById('r2'), document.getElementById('r3')];
-      reels.forEach(r => r.classList.add('spin'));
-
-      const syms = ['🍒','🍋','🍇','🔔','💎','7️⃣'];
-      const s1 = syms[Math.floor(Math.random()*syms.length)];
-      const s2 = syms[Math.floor(Math.random()*syms.length)];
-      const s3 = syms[Math.floor(Math.random()*syms.length)];
-      reels[0].textContent = s1;
-      reels[1].textContent = s2;
-      reels[2].textContent = s3;
-
-      setTimeout(() => reels.forEach(r => r.classList.remove('spin')), 220);
-
-      let mult = 0;
-      if (s1 === s2 && s2 === s3) mult = s1 === '7️⃣' ? 10 : 5;
-      else if (s1 === s2 || s2 === s3 || s1 === s3) mult = 1.5;
-
-      if (mult > 0) {
-        const win = Math.round(b * mult);
-        if (!isVip()) state.cowoncy += win;
-        document.getElementById('slot-msg').innerHTML = `<span class="green" style="font-weight:800;">🎉 ${mult}x WIN! +${win.toLocaleString()} 🪙</span>`;
-      } else {
-        document.getElementById('slot-msg').textContent = 'No match! Try again.';
-      }
-      syncToCloud(); renderAll();
-    }
-
-    function toast(msg) {
-      const box = document.getElementById('toast-box');
-      const el = document.createElement('div');
-      el.className = 'toast';
-      el.textContent = msg;
-      box.appendChild(el);
-      setTimeout(() => el.remove(), 2600);
-    }
-
-    connectSocket();
-  </script>
-</body>
-</html>
+              <span style="font-size:11px;color:#949ba4;font-weight:700;">
