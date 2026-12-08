@@ -294,6 +294,37 @@ wss.on('connection', ws => {
       broadcastLobby();
       return;
     }
+  if (msg.type === 'start_fight') {
+    const mob = pickFightMob(d.mobId || msg.mobId);
+    send(ws, 'fight_started', { mob });
+    return;
+  }
+
+  if (msg.type === 'send_gift') {
+    const sender = playersStore[ws.playerKey];
+    const targetName = cleanName(d.toUser || msg.toUser || '');
+    const targetKey = targetName.toLowerCase();
+    const recipient = playersStore[targetKey];
+    const gType = d.giftType || msg.giftType;
+    const gVal = d.value !== undefined ? d.value : msg.value;
+
+    const result = handleGift(sender, recipient, gType, gVal);
+    if (!result.ok) {
+      return send(ws, 'gift_result', { ok: false, msg: result.message });
+    }
+
+    playersStore[ws.playerKey] = sanitizePlayer(sender, sender.username || ws.playerKey);
+    playersStore[targetKey] = sanitizePlayer(recipient, recipient.username || targetName);
+    persistStore();
+    broadcastLobby();
+
+    send(ws, 'gift_result', {
+      ok: true,
+      msg: result.message,
+      state: playersStore[ws.playerKey]
+    });
+    return;
+  }
 
     if (msg.type === 'toggle_friend') {
       const targetName = cleanName(d.target);
