@@ -26,7 +26,6 @@
     }
 
     .anim-card { animation: fadeSlideUp 0.28s ease both; }
-    .anim-pop { animation: popIn 0.24s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
     .float-emoji { display: inline-block; animation: floatSoft 2.4s ease-in-out infinite; }
 
     /* LOGIN OVERLAY */
@@ -43,6 +42,11 @@
     .login-logo { font-size: 48px; margin-bottom: 8px; }
     .login-title { font-size: 24px; font-weight: 800; color: #fff; margin-bottom: 6px; }
     .login-sub { font-size: 13px; color: #b5bac1; margin-bottom: 14px; }
+    .login-error {
+      background: #ef444422; border: 1px solid #ef444488; color: #fca5a5;
+      border-radius: 10px; padding: 8px 12px; font-size: 12px; font-weight: 700;
+      margin-bottom: 12px; display: none;
+    }
     .conn-pill {
       display: inline-block; font-size: 11px; font-weight: 700; padding: 4px 10px;
       border-radius: 999px; margin-bottom: 16px; background: #2b2d31; color: #fbbf24;
@@ -228,12 +232,14 @@
     <div class="login-box">
       <div class="login-logo float-emoji">🐾</div>
       <div class="login-title">OwO RPG & Zoo Online</div>
-      <div class="login-sub">Your progress, friends, custom mob & team stay saved on the server.</div>
+      <div class="login-sub">Naye account ke liye password set karein, aur purane account ke liye wahi password daalein.</div>
       <div id="conn-status" class="conn-pill">Connecting to server...</div>
+      <div id="login-error-box" class="login-error"></div>
 
-      <input type="text" id="username-input" class="login-input" placeholder="Enter Player Username..." maxlength="20" onkeydown="if(event.key==='Enter') handleLogin()" />
-      <button type="button" id="btn-join" class="btn btn-primary" onclick="handleLogin()">🎮 Join Online Server</button>
-      <button type="button" class="btn btn-guest" onclick="joinAsGuest()">⚡ Quick Play as Guest</button>
+      <input type="text" id="username-input" class="login-input" placeholder="Enter Player Username..." maxlength="20" onkeydown="if(event.key==='Enter') document.getElementById('password-input').focus()" />
+      <input type="password" id="password-input" class="login-input" placeholder="Enter Account Password / PIN (min 4 chars)..." maxlength="64" onkeydown="if(event.key==='Enter') handleLogin()" />
+      <button type="button" id="btn-join" class="btn btn-primary" onclick="handleLogin()">🔐 Login / Register Account</button>
+      <button type="button" class="btn btn-guest" onclick="joinAsGuest()">⚡ Quick Play as Protected Guest</button>
     </div>
   </div>
 
@@ -444,7 +450,7 @@
           <span>🌐 Live Server Players & Friends</span>
           <span style="font-size:12px;color:#4ade80;">Friends: <strong id="mp-friend-count">0</strong> | Registered Players: <strong id="mp-total-count">0</strong></span>
         </div>
-        <div class="card-sub">All registered players stay listed here. Friends receive a live alert when you fight them!</div>
+        <div class="card-sub">All registered players (including VIP) appear here. Friends receive a live alert when you fight them!</div>
 
         <div class="grid-equal-2">
           <div>
@@ -649,6 +655,7 @@
     const VIP_USER = 'vanshsaini001';
     let ws = null;
     let currentUser = null;
+    let currentPassword = '';
     let state = null;
     let lobbyPlayers = [];
     let activeTab = 'hunt';
@@ -659,6 +666,18 @@
 
     function isVip(name = currentUser) {
       return typeof name === 'string' && name.trim().toLowerCase() === VIP_USER;
+    }
+
+    function setLoginError(msg) {
+      const box = document.getElementById('login-error-box');
+      if (!box) return;
+      if (msg) {
+        box.textContent = msg;
+        box.style.display = 'block';
+      } else {
+        box.textContent = '';
+        box.style.display = 'none';
+      }
     }
 
     function showAlertBanner(text) {
@@ -684,8 +703,8 @@
       ws.onopen = () => {
         pill.textContent = '🟢 Connected to Online Server';
         pill.className = 'conn-pill live';
-        if (currentUser) {
-          ws.send(JSON.stringify({ type: 'login', data: { username: currentUser } }));
+        if (currentUser && currentPassword) {
+          ws.send(JSON.stringify({ type: 'login', data: { username: currentUser, password: currentPassword } }));
         }
       };
 
@@ -705,6 +724,7 @@
           state = d.state;
           lobbyPlayers = d.players || [];
           if (Array.isArray(d.customMobs) && d.customMobs.length) CUSTOM_MOBS = d.customMobs;
+          setLoginError('');
           document.getElementById('login-screen').style.display = 'none';
           document.getElementById('hud-username').textContent = currentUser;
           document.getElementById('hud-vip-badge').style.display = isVip(currentUser) ? 'inline-block' : 'none';
@@ -742,7 +762,11 @@
           if (d.state) state = d.state;
           document.getElementById('save-status').textContent = 'Cloud Synced ✓';
         } else if (msg.type === 'error') {
-          toast('⚠️ ' + (d.msg || 'Server error'));
+          const errMsg = d.msg || 'Server error';
+          if (document.getElementById('login-screen').style.display !== 'none') {
+            setLoginError(errMsg);
+          }
+          toast('⚠️ ' + errMsg);
         }
       };
     }
@@ -754,31 +778,48 @@
     }
 
     function handleLogin() {
-      const inp = document.getElementById('username-input');
-      const val = (inp.value || '').trim();
-      if (!val) return toast('Please enter a Player Username!');
-      currentUser = val;
+      const uInp = document.getElementById('username-input');
+      const pInp = document.getElementById('password-input');
+      const uVal = (uInp.value || '').trim();
+      const pVal = (pInp.value || '').trim();
+
+      if (!uVal) {
+        setLoginError('Please enter a Player Username!');
+        return;
+      }
+      if (!pVal || pVal.length < 4) {
+        setLoginError('Please enter a Password / PIN (at least 4 characters)!');
+        return;
+      }
+
+      setLoginError('');
+      currentPassword = pVal;
       if (ws && ws.readyState === 1) {
-        sendServer('login', { username: val });
+        sendServer('login', { username: uVal, password: pVal });
       } else {
-        toast('Connecting to server, please wait...');
+        setLoginError('Connecting to server, please wait a moment...');
       }
     }
 
     function joinAsGuest() {
       const g = 'Player_' + Math.floor(1000 + Math.random() * 9000);
-      currentUser = g;
+      const guestPass = 'guest_' + Math.floor(100000 + Math.random() * 900000);
+      setLoginError('');
+      currentPassword = guestPass;
       if (ws && ws.readyState === 1) {
-        sendServer('login', { username: g });
+        sendServer('login', { username: g, password: guestPass });
       } else {
-        toast('Connecting to server, please wait...');
+        setLoginError('Connecting to server, please wait a moment...');
       }
     }
 
     function openLoginScreen() {
       if (autoHuntTimer) { clearInterval(autoHuntTimer); autoHuntTimer = null; }
-      const inp = document.getElementById('username-input');
-      if (inp && currentUser) inp.value = currentUser;
+      const uInp = document.getElementById('username-input');
+      const pInp = document.getElementById('password-input');
+      if (uInp && currentUser) uInp.value = currentUser;
+      if (pInp) pInp.value = '';
+      setLoginError('');
       document.getElementById('login-screen').style.display = 'flex';
     }
 
@@ -1304,13 +1345,14 @@
           return `${a.emoji} Lvl ${s.lvl || 1}`;
         }).join(' • ');
         const safeName = p.username.replace(/'/g, "\\'");
+        const vipTag = p.isVip ? `<span class="vip-badge">👑 VIP</span>` : '';
 
         return `
           <div class="player-card">
             <div>
               <div style="font-weight:800;font-size:14px;color:#fff;">
                 <span class="${p.online ? 'dot-online' : 'dot-offline'}"></span>
-                ${p.username}
+                ${p.username} ${vipTag}
                 <span style="font-size:11px;color:#a5b4fc;font-weight:700;">Lvl ${p.lvl || 1}</span>
               </div>
               <div style="font-size:11px;color:#b5bac1;margin-top:3px;">Team: ${pets || '🦊 Lvl 1'} • ${p.online ? 'Online' : 'Offline (Saved Team)'}</div>
