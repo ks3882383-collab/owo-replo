@@ -33,6 +33,12 @@ function isVipName(name) {
   return typeof name === 'string' && name.trim().toLowerCase() === VIP_USER;
 }
 
+function normalizeSlots(arr, fallback = [null, null, null]) {
+  const list = Array.isArray(arr) ? arr.slice(0, 3) : fallback.slice(0, 3);
+  while (list.length < 3) list.push(null);
+  return list.map(v => (typeof v === 'string' && v.trim() ? v.trim() : null));
+}
+
 function defaultPlayerRecord(username, passwordHash = '') {
   return {
     username,
@@ -48,6 +54,8 @@ function defaultPlayerRecord(username, passwordHash = '') {
     lastDaily: 0,
     prayLeft: 0,
     friends: [],
+    friendRequestsIn: [],
+    friendRequestsOut: [],
     zoo: {
       mouse: { count: 1, lvl: 1, xp: 0 },
       fox: { count: 1, lvl: 1, xp: 0 }
@@ -84,16 +92,19 @@ function sanitizePlayer(raw, fallbackName) {
   rec.friends = Array.isArray(rec.friends)
     ? [...new Set(rec.friends.map(f => cleanName(f).toLowerCase()).filter(Boolean))]
     : [];
+  rec.friendRequestsIn = Array.isArray(rec.friendRequestsIn)
+    ? [...new Set(rec.friendRequestsIn.map(f => cleanName(f).toLowerCase()).filter(Boolean))]
+    : [];
+  rec.friendRequestsOut = Array.isArray(rec.friendRequestsOut)
+    ? [...new Set(rec.friendRequestsOut.map(f => cleanName(f).toLowerCase()).filter(Boolean))]
+    : [];
 
   rec.zoo = rec.zoo && typeof rec.zoo === 'object' && !Array.isArray(rec.zoo)
     ? Object.assign({}, rec.zoo)
     : Object.assign({}, base.zoo);
 
-  rec.team = Array.isArray(rec.team) ? rec.team.slice(0, 3) : base.team.slice();
-  while (rec.team.length < 3) rec.team.push(null);
-
-  rec.teamWeapons = Array.isArray(rec.teamWeapons) ? rec.teamWeapons.slice(0, 3) : base.teamWeapons.slice();
-  while (rec.teamWeapons.length < 3) rec.teamWeapons.push(null);
+  rec.team = normalizeSlots(rec.team, base.team);
+  rec.teamWeapons = normalizeSlots(rec.teamWeapons, base.teamWeapons);
 
   rec.ownedWeapons = Array.isArray(rec.ownedWeapons) && rec.ownedWeapons.length
     ? [...new Set(rec.ownedWeapons)]
@@ -193,6 +204,7 @@ function getPublicRoster(requesterKey = '') {
         isVip: isVipName(rec.username),
         lvl: rec.lvl || 1,
         wins: rec.wins || 0,
+        cowoncy: rec.cowoncy || 0,
         online: onlineKeys.has(key),
         isSelf: key === requesterKey,
         team: teamSummary.length ? teamSummary : [{ id: 'fox', lvl: 1 }]
@@ -200,15 +212,23 @@ function getPublicRoster(requesterKey = '') {
     });
 }
 
+function pushLobbyToUser(playerKey) {
+  const key = String(playerKey || '').toLowerCase();
+  if (!key || !playersStore[key]) return;
+  const rec = sanitizePlayer(playersStore[key], key);
+  playersStore[key] = rec;
+  sendToPlayerKey(key, 'lobby_update', {
+    players: getPublicRoster(key),
+    friends: rec.friends,
+    friendRequestsIn: rec.friendRequestsIn,
+    friendRequestsOut: rec.friendRequestsOut
+  });
+}
+
 function broadcastLobby() {
   wss.clients.forEach(client => {
-    if (client.registered && client.playerKey) {
-      const myRec = sanitizePlayer(playersStore[client.playerKey], client.playerKey);
-      playersStore[client.playerKey] = myRec;
-      send(client, 'lobby_update', {
-        players: getPublicRoster(client.playerKey),
-        friends: myRec.friends
-      });
+    if (client.registered && client.playerKey && playersStore[client.playerKey]) {
+      pushLobbyToUser(client.playerKey);
     }
   });
 }
@@ -306,7 +326,7 @@ const server = http.createServer((req, res) => {
   });
 });
 
-const wss = new WebSocketServer({ server, maxPayload: 131072 });
+const wss = new WebSocketServer({ server, maxPayload: 262144 });
 
 wss.on('connection', ws => {
   ws.registered = false;
@@ -364,7 +384,7 @@ wss.on('connection', ws => {
       return;
     }
 
-    if (!ws.registered || !ws.playerKey) return;
+    if (!ws.registered || !ws.playerKey || !playersStore[ws.playerKey]) return;
 
     if (msg.type === 'sync_state') {
       if (!d.state || typeof d.state !== 'object') return;
@@ -376,7 +396,11 @@ wss.on('connection', ws => {
         Object.assign({}, currentRec, safeIncoming, {
           username: currentRec.username,
           passwordHash: currentRec.passwordHash,
-          friends: currentRec.friends
+          friends: currentRec.friends,
+          friendRequestsIn: currentRec.friendRequestsIn,
+          friendRequestsOut: currentRec.friendRequestsOut,
+          team: normalizeSlots(safeIncoming.team, currentRec.team),
+          teamWeapons: normalizeSlots(safeIncoming.teamWeapons, currentRec.teamWeapons)
         }),
         currentRec.username
       );
@@ -387,29 +411,229 @@ wss.on('connection', ws => {
       return;
     }
 
-    if (msg.type === 'toggle_friend') {
+    if (msg.type === 'send_friend_request') {
       const targetName = cleanName(d.target);
       const targetKey = targetName.toLowerCase();
       if (!targetKey || targetKey === ws.playerKey) return;
       if (!playersStore[targetKey]) return send(ws, 'error', { msg: 'Player not found on server.' });
 
       const me = sanitizePlayer(playersStore[ws.playerKey], ws.playerKey);
-      const idx = me.friends.indexOf(targetKey);
-      let nowFriend = false;
-      if (idx >= 0) {
-        me.friends.splice(idx, 1);
-      } else {
-        me.friends.push(targetKey);
-        nowFriend = true;
+      const them = sanitizePlayer(playersStore[targetKey], targetKey);
+
+      if (me.friends.includes(targetKey)) {
+        return send(ws, 'error', { msg: `${them.username} pehle se aapke friend hain.` });
       }
+      if (!me.friendRequestsOut.includes(targetKey)) me.friendRequestsOut.push(targetKey);
+      if (!them.friendRequestsIn.includes(ws.playerKey)) them.friendRequestsIn.push(ws.playerKey);
+
       playersStore[ws.playerKey] = me;
+      playersStore[targetKey] = them;
       persistStore();
 
-      send(ws, 'friend_updated', {
-        target: playersStore[targetKey].username,
-        isFriend: nowFriend,
-        friends: me.friends
+      send(ws, 'friend_action_ok', { msg: `Friend request bhej di gayi: ${them.username}` }); sendToPlayerKey(targetKey, 'friend_request_received', { from: me.username, msg: `👋 ${me.username} ne aapko Friend Request bheji hai!`
       });
+      broadcastLobby();
+      return;
+    }
+
+    if (msg.type === 'respond_friend_request') {
+      const targetName = cleanName(d.target);
+      const targetKey = targetName.toLowerCase();
+      const accept = Boolean(d.accept);
+      if (!targetKey || !playersStore[targetKey]) return;
+
+      const me = sanitizePlayer(playersStore[ws.playerKey], ws.playerKey);
+      const them = sanitizePlayer(playersStore[targetKey], targetKey);
+
+      me.friendRequestsIn = me.friendRequestsIn.filter(x => x !== targetKey);
+      them.friendRequestsOut = them.friendRequestsOut.filter(x => x !== ws.playerKey);
+
+      if (accept) {
+        if (!me.friends.includes(targetKey)) me.friends.push(targetKey);
+        if (!them.friends.includes(ws.playerKey)) them.friends.push(ws.playerKey);
+      }
+
+      playersStore[ws.playerKey] = me;
+      playersStore[targetKey] = them;
+      persistStore();
+
+      send(ws, 'friend_action_ok', {
+        msg: accept ? `💚 ${them.username} ab aapke friend hain!` : `${them.username} ki request decline kar di gayi.`
+      });
+      sendToPlayerKey(targetKey, 'friend_action_ok', {
+        msg: accept ? `💚 ${me.username} ne aapki friend request accept kar li!` : `${me.username} ne friend request decline kar di.`
+      });
+      broadcastLobby();
+      return;
+    }
+
+    if (msg.type === 'remove_friend') {
+      const targetName = cleanName(d.target);
+      const targetKey = targetName.toLowerCase();
+      if (!targetKey || !playersStore[targetKey]) return;
+
+      const me = sanitizePlayer(playersStore[ws.playerKey], ws.playerKey);
+      const them = sanitizePlayer(playersStore[targetKey], targetKey);
+
+      me.friends = me.friends.filter(x => x !== targetKey);
+      them.friends = them.friends.filter(x => x !== ws.playerKey);
+
+      playersStore[ws.playerKey] = me;
+      playersStore[targetKey] = them;
+      persistStore();
+
+      send(ws, 'friend_action_ok', { msg: `${them.username} ko friends se hata diya gaya.` });
+      broadcastLobby();
+      return;
+    }
+
+    if (msg.type === 'send_chat') {
+      const text = String(d.text || '').trim().slice(0, 240);
+      if (!text) return;
+      const toUser = cleanName(d.toUser);
+      const sender = sanitizePlayer(playersStore[ws.playerKey], ws.playerKey);
+
+      const payload = {
+        from: sender.username,
+        to: toUser || 'All',
+        text,
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      };
+
+      if (toUser && toUser.toLowerCase() !== 'all') {
+        const targetKey = toUser.toLowerCase();
+        send(ws, 'chat_message', payload);
+        sendToPlayerKey(targetKey, 'chat_message', payload);
+      } else {
+        wss.clients.forEach(client => {
+          if (client.registered) send(client, 'chat_message', payload);
+        });
+      }
+      return;
+    }
+
+    if (msg.type === 'voice_signal') {
+      const targetKey = cleanName(d.target).toLowerCase();
+      if (!targetKey || !d.signal) return;
+      const sender = sanitizePlayer(playersStore[ws.playerKey], ws.playerKey);
+      sendToPlayerKey(targetKey, 'voice_signal', {
+        from: sender.username,
+        signal: d.signal
+      });
+      return;
+    }
+
+    if (msg.type === 'fight_invite') {
+      const targetKey = cleanName(d.target).toLowerCase();
+      if (!targetKey || targetKey === ws.playerKey || !playersStore[targetKey]) {
+        return send(ws, 'error', { msg: 'Opponent player not found.' });
+      }
+      const host = sanitizePlayer(playersStore[ws.playerKey], ws.playerKey);
+      const guest = sanitizePlayer(playersStore[targetKey], targetKey);
+      const guestTeam = (guest.team || []).filter(Boolean).map(petId => ({
+        id: petId,
+        lvl: (guest.zoo && guest.zoo[petId] && guest.zoo[petId].lvl) || 1
+      }));
+
+      sendToPlayerKey(targetKey, 'fight_challenge_in', {
+        host: host.username,
+        guest: guest.username,
+        guestTeam
+      });
+      send(ws, 'fight_lobby_update', {
+        host: host.username,
+        guest: guest.username,
+        guestReady: false,
+        guestTeam
+      });
+      return;
+    }
+
+    if (msg.type === 'fight_set_ready') {
+      const hostKey = cleanName(d.host).toLowerCase();
+      if (!hostKey || !playersStore[hostKey]) return;
+      const guest = sanitizePlayer(playersStore[ws.playerKey], ws.playerKey);
+      const ready = Boolean(d.ready);
+      const guestTeam = (guest.team || []).filter(Boolean).map(petId => ({
+        id: petId,
+        lvl: (guest.zoo && guest.zoo[petId] && guest.zoo[petId].lvl) || 1
+      }));
+
+      sendToPlayerKey(hostKey, 'fight_lobby_update', {
+        host: playersStore[hostKey].username,
+        guest: guest.username,
+        guestReady: ready,
+        guestTeam
+      });
+      send(ws, 'fight_lobby_update', {
+        host: playersStore[hostKey].username,
+        guest: guest.username,
+        guestReady: ready,
+        guestTeam
+      });
+      return;
+    }
+
+    if (msg.type === 'fight_host_start') {
+      const guestKey = cleanName(d.guest).toLowerCase();
+      if (!guestKey || !playersStore[guestKey]) return;
+      const host = sanitizePlayer(playersStore[ws.playerKey], ws.playerKey);
+      const guest = sanitizePlayer(playersStore[guestKey], guestKey);
+      const hostTeam = (host.team || []).filter(Boolean).map(petId => ({
+        id: petId,
+        lvl: (host.zoo && host.zoo[petId] && host.zoo[petId].lvl) || 1
+      }));
+      const guestTeam = (guest.team || []).filter(Boolean).map(petId => ({
+        id: petId,
+        lvl: (guest.zoo && guest.zoo[petId] && guest.zoo[petId].lvl) || 1
+      }));
+
+      const startPayload = {
+        host: host.username,
+        guest: guest.username,
+        hostTeam,
+        guestTeam
+      };
+      send(ws, 'fight_begin_sync', startPayload);
+      sendToPlayerKey(guestKey, 'fight_begin_sync', startPayload);
+      return;
+    }
+
+    if (msg.type === 'delete_player_account') {
+      if (!isVipName(ws.playerKey)) {
+        return send(ws, 'error', { msg: 'Sirf VIP admin accounts delete kar sakta hai.' });
+      }
+      const targetName = cleanName(d.target);
+      const targetKey = targetName.toLowerCase();
+      if (!targetKey) {
+        return send(ws, 'error', { msg: 'Target username missing.' });
+      }
+      if (targetKey === ws.playerKey || isVipName(targetName)) {
+        return send(ws, 'error', { msg: 'VIP admin account delete nahi ho sakta.' });
+      }
+      if (!playersStore[targetKey]) {
+        return send(ws, 'error', { msg: 'Ye player server par nahi mila.' });
+      }
+
+      delete playersStore[targetKey];
+      Object.values(playersStore).forEach(rec => {
+        if (rec) {
+          if (Array.isArray(rec.friends)) rec.friends = rec.friends.filter(f => f !== targetKey);
+          if (Array.isArray(rec.friendRequestsIn)) rec.friendRequestsIn = rec.friendRequestsIn.filter(f => f !== targetKey);
+          if (Array.isArray(rec.friendRequestsOut)) rec.friendRequestsOut = rec.friendRequestsOut.filter(f => f !== targetKey);
+        }
+      });
+      persistStore();
+
+      wss.clients.forEach(client => {
+        if (client.registered && client.playerKey === targetKey) {
+          client.registered = false;
+          client.playerKey = '';
+          send(client, 'account_deleted', { msg: 'Aapka account VIP admin dwara delete kar diya gaya hai.' });
+        }
+      });
+
+      send(ws, 'admin_delete_ok', { target: targetName, msg: `${targetName} ka account delete kar diya gaya.` });
       broadcastLobby();
       return;
     }
@@ -449,7 +673,7 @@ wss.on('connection', ws => {
       sendToPlayerKey(targetKey, 'gift_received', {
         from: sender.username,
         giftType,
-        msg: `${sender.username} ne aapko gift bheja: ${resGift.msg}`,
+        msg: `${sender.username} ne aapko gift bheja:${resGift.msg}`,
         state: toSafeClientState(playersStore[targetKey])
       });
 
@@ -509,12 +733,7 @@ wss.on('connection', ws => {
     }
 
     if (msg.type === 'get_lobby') {
-      const me = sanitizePlayer(playersStore[ws.playerKey], ws.playerKey);
-      playersStore[ws.playerKey] = me;
-      send(ws, 'lobby_update', {
-        players: getPublicRoster(ws.playerKey),
-        friends: me.friends
-      });
+      pushLobbyToUser(ws.playerKey);
     }
   });
 
